@@ -767,6 +767,29 @@ body.dark .preview-queued {
   font-weight: normal;
 }
 
+/* The whole row at once, in the column the spacer above keeps clear for it */
+.bucket-all-btn,
+.bucket-all-spacer {
+  flex: 0 0 34px;
+}
+
+.bucket-all-btn {
+  padding: 3px 0;
+  font-size: 11px;
+  font-family: inherit;
+  text-align: center;
+  color: var(--text-3);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.bucket-all-btn:hover {
+  border-color: var(--accent);
+  color: var(--text-2);
+}
+
 /* The forecast is a read-out, not a control */
 .forecast-bar .bucket-count {
   cursor: default;

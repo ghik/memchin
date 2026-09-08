@@ -417,6 +417,12 @@ function bucketIsOn(key: string, bucket: number): boolean {
   return !(savedBucketsOff[key] ?? []).includes(bucket);
 }
 
+/** Turns the whole row on, or the whole row off */
+function setAllBuckets(key: string, on: boolean, bucketCount: number): void {
+  savedBucketsOff[key] = on ? [] : Array.from({ length: bucketCount }, (_, bucket) => bucket);
+  localStorage.setItem('bucketsOff', JSON.stringify(savedBucketsOff));
+}
+
 function toggleBucket(key: string, bucket: number): void {
   const off = new Set(savedBucketsOff[key] ?? []);
   if (off.has(bucket)) {
@@ -827,26 +833,43 @@ const BUCKET_LABELS = ['now', '5m', '30m', '4h', '1d', '3d', '7d', '14d', '30d',
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function makeBucketTimings(s: Stats): string {
-  return s.buckets
-    .map((_, i) => `<span class="bucket-timing">${BUCKET_LABELS[i] ?? ''}</span>`)
-    .join('');
+  return (
+    s.buckets
+      .map((_, i) => `<span class="bucket-timing">${BUCKET_LABELS[i] ?? ''}</span>`)
+      .join('') +
+    // Nothing to label, but it holds the column the all-or-nothing button takes below, so the
+    // intervals stay over the buckets they belong to
+    `<span class="bucket-timing bucket-all-spacer"></span>`
+  );
+}
+
+/** True when the card practises every bucket, which is what the all-or-nothing button flips */
+function allBucketsOn(s: Stats): boolean {
+  const key = modeKey(s.mode, s.characterMode);
+  return s.buckets.every((_, bucket) => bucketIsOn(key, bucket));
 }
 
 function makeBucketBar(s: Stats): string {
   const key = modeKey(s.mode, s.characterMode);
-  return s.buckets
-    .map((count, i) => {
-      const due = s.dueBuckets[i] || 0;
-      const dueLabel = due > 0 ? `<span class="bucket-due">${due}</span> ` : '';
-      const off = bucketIsOn(key, i) ? '' : ' bucket-off';
-      const state = off ? 'not practised' : 'practised';
-      return (
-        `<button class="bucket-count${off}" data-bucket="${i}" ` +
-        `title="Bucket ${i}: ${count} total, ${due} due — ${state}, click to change">` +
-        `${dueLabel}${count}</button>`
-      );
-    })
-    .join('');
+  return (
+    s.buckets
+      .map((count, i) => {
+        const due = s.dueBuckets[i] || 0;
+        const dueLabel = due > 0 ? `<span class="bucket-due">${due}</span> ` : '';
+        const off = bucketIsOn(key, i) ? '' : ' bucket-off';
+        const state = off ? 'not practised' : 'practised';
+        return (
+          `<button class="bucket-count${off}" data-bucket="${i}" ` +
+          `title="Bucket ${i}: ${count} total, ${due} due — ${state}, click to change">` +
+          `${dueLabel}${count}</button>`
+        );
+      })
+      .join('') +
+    // One click for the whole row, since picking out one bucket usually means clearing the rest
+    `<button class="bucket-all-btn" title="${
+      allBucketsOn(s) ? 'Practise none of them' : 'Practise all of them'
+    }">${allBucketsOn(s) ? 'none' : 'all'}</button>`
+  );
 }
 
 /** What the due button offers, once the buckets turned off are taken out of it */
@@ -3087,18 +3110,24 @@ async function loadBrowsePage(offset: number, triggerBtn?: HTMLButtonElement) {
  * rewrites the bar's markup every time the stats reload and would leave the new pills dead.
  */
 statsDiv.addEventListener('click', (e) => {
-  const pill = (e.target as HTMLElement).closest('.bucket-count') as HTMLElement | null;
-  if (!pill || pill.closest('.forecast-bar')) {
+  const target = e.target as HTMLElement;
+  const pill = target.closest('.bucket-count') as HTMLElement | null;
+  const allBtn = target.closest('.bucket-all-btn') as HTMLElement | null;
+  const clicked = pill ?? allBtn;
+  if (!clicked || clicked.closest('.forecast-bar')) {
     return;
   }
-  const card = pill.closest('.mode-card') as HTMLElement;
+  const card = clicked.closest('.mode-card') as HTMLElement;
   const key = card.dataset.key!;
-  const bucket = Number(pill.dataset.bucket);
-  toggleBucket(key, bucket);
-  pill.classList.toggle('bucket-off', !bucketIsOn(key, bucket));
-
   const stats = latestStats.find((s) => modeKey(s.mode, s.characterMode) === key);
+
+  if (allBtn) {
+    setAllBuckets(key, !allBucketsOn(stats!), stats!.buckets.length);
+  } else {
+    toggleBucket(key, Number(pill!.dataset.bucket));
+  }
   if (stats) {
+    card.querySelector('.bucket-bar:not(.forecast-bar)')!.innerHTML = makeBucketBar(stats);
     const dueBtn = card.querySelector('.due-mode-btn') as HTMLButtonElement;
     const due = dueInSelectedBuckets(stats);
     dueBtn.textContent = `${due} due`;
