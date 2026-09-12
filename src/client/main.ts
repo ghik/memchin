@@ -1685,10 +1685,16 @@ function showPracticeProgress() {
     }
   }
   const round = roundNumber > 1 ? ` · round ${roundNumber}` : '';
+  // Held back until there is an answer to take it of: 0 of 0 is not 0%
+  const answered = right + wrong;
+  const percent =
+    answered > 0
+      ? `<span class="tally-percent">${Math.round((right / answered) * 100)}%</span>`
+      : '';
   progressText.innerHTML =
     `Question ${currentIndex + 1} of ${questions.length}${round}` +
     ` <span class="tally"><span class="tally-right">✓ ${right}</span>` +
-    `<span class="tally-wrong">✗ ${wrong}</span></span>`;
+    `<span class="tally-wrong">✗ ${wrong}</span>${percent}</span>`;
 }
 
 // Show current question

@@ -896,9 +896,14 @@ body.dark .preview-queued {
 }
 
 .tally-right,
-.tally-wrong {
+.tally-wrong,
+.tally-percent {
   margin-left: 8px;
   font-weight: 600;
+}
+
+.tally-percent {
+  color: var(--text-3);
 }
 
 .tally-right {
