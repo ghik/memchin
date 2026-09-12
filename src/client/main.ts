@@ -1665,11 +1665,37 @@ function refreshPracticeView(hanzi: string) {
   }
 }
 
+/**
+ * Where the session stands, from the answers themselves rather than a counter kept alongside
+ * them, so it cannot drift from what was recorded.
+ *
+ * Every answer counts, retries included: a word got wrong and then right is one of each, which
+ * is what "how many of my responses" asks. A skip counts as a miss, since that is how the round
+ * treats it. A synonym handed back counts as neither — the exercise asked for the answer again
+ * rather than marking it.
+ */
+function showPracticeProgress() {
+  let right = 0;
+  let wrong = 0;
+  for (const attempt of practiceAttempts) {
+    if (attempt.outcome === 'correct') {
+      right++;
+    } else if (attempt.outcome === 'incorrect' || attempt.outcome === 'skipped') {
+      wrong++;
+    }
+  }
+  const round = roundNumber > 1 ? ` · round ${roundNumber}` : '';
+  progressText.innerHTML =
+    `Question ${currentIndex + 1} of ${questions.length}${round}` +
+    ` <span class="tally"><span class="tally-right">✓ ${right}</span>` +
+    `<span class="tally-wrong">✗ ${wrong}</span></span>`;
+}
+
 // Show current question
 function showQuestion() {
   const question = questions[currentIndex];
   const word = question.word;
-  progressText.textContent = `Question ${currentIndex + 1} of ${questions.length}`;
+  showPracticeProgress();
   renderPrompt(question);
 
   answerInput.value = '';
@@ -2033,6 +2059,7 @@ async function handleSubmit() {
 
 function recordPracticeAttempt(hanzi: string, answer: string, outcome: PracticeAttemptOutcome) {
   practiceAttempts.push({ hanzi, answer, outcome, at: new Date().toISOString() });
+  showPracticeProgress();
 }
 
 // Handle "I don't know" button

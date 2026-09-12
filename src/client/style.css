@@ -889,6 +889,26 @@ body.dark .preview-queued {
   font-size: 14px;
 }
 
+/* How the session is going, beside where it has got to */
+.tally {
+  margin-left: 10px;
+  white-space: nowrap;
+}
+
+.tally-right,
+.tally-wrong {
+  margin-left: 8px;
+  font-weight: 600;
+}
+
+.tally-right {
+  color: #28a745;
+}
+
+.tally-wrong {
+  color: #dc3545;
+}
+
 .quit-actions {
   display: flex;
   justify-content: center;
