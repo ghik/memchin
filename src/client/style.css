@@ -916,6 +916,14 @@ body.dark .preview-queued {
   overflow: visible;
 }
 
+.forecast-axis-label {
+  margin-top: 2px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-4);
+}
+
 .forecast-footer {
   display: flex;
   align-items: center;

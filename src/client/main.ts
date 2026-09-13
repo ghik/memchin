@@ -3206,7 +3206,12 @@ function forecastDate(day: number): Date {
 
 function forecastDayLabel(day: number): string {
   const d = forecastDate(day);
-  return day === 0 ? 'today' : `${d.getDate()} ${MONTH_LABELS[d.getMonth()]}`;
+  return `${d.getDate()} ${MONTH_LABELS[d.getMonth()]}`;
+}
+
+/** How far ahead, which is what the axis is measuring; the date is in the hover readout */
+function forecastAhead(day: number): string {
+  return day === 0 ? 'today' : `in ${day} day${day === 1 ? '' : 's'}`;
 }
 
 async function openForecast(mode: PracticeMode, charMode: boolean): Promise<void> {
@@ -3278,10 +3283,7 @@ function renderForecast(): void {
     .join('');
 
   forecastAxis.innerHTML = forecastData
-    .map((_, day) => {
-      const show = day === 0 || forecastDate(day).getDate() === 1 || day % 7 === 0;
-      return `<span class="forecast-tick">${show ? forecastDayLabel(day) : ''}</span>`;
-    })
+    .map((_, day) => `<span class="forecast-tick">${day % 7 === 0 ? day : ''}</span>`)
     .join('');
 
   const total = totals.reduce((a, b) => a + b, 0);
@@ -3306,8 +3308,8 @@ function showForecastTip(col: HTMLElement, e: MouseEvent): void {
     )
     .join('');
   forecastTip.innerHTML =
-    `<span class="forecast-tip-head">${WEEKDAY_LABELS[d.getDay()]} ${forecastDayLabel(day)}` +
-    ` · ${total} due</span>${rows}`;
+    `<span class="forecast-tip-head">${WEEKDAY_LABELS[d.getDay()]} ${forecastDayLabel(day)} · ` +
+    `${forecastAhead(day)} · ${total} due</span>${rows}`;
   forecastTip.classList.remove('hidden');
   const margin = 14;
   const width = forecastTip.offsetWidth;
