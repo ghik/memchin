@@ -744,8 +744,6 @@ body.dark .preview-queued {
   font-size: 12px;
   background: var(--border-2);
   border: 1px solid transparent;
-  /* The colour this bucket is drawn in above, which makes the row the chart's legend */
-  border-bottom: 2px solid var(--bucket-colour, transparent);
   border-radius: 3px;
   color: var(--text-2);
   font-family: inherit;
@@ -760,7 +758,6 @@ body.dark .preview-queued {
 .bucket-count.bucket-off {
   background: transparent;
   border-color: var(--border);
-  border-bottom-color: var(--bucket-colour, var(--border));
   color: var(--text-5);
   text-decoration: line-through;
   opacity: 0.6;
@@ -794,46 +791,197 @@ body.dark .preview-queued {
   color: var(--text-2);
 }
 
-/* Seven days across, each a stack of the buckets falling due that day */
+/* A popup over the page: a plain dim ground, nothing blurred behind it */
+.popup {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.popup-panel {
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 8px 40px var(--shadow);
+  padding: 20px;
+  max-width: 1100px;
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+
+.popup-close {
+  font-size: 22px;
+  line-height: 1;
+  padding: 0 6px;
+  color: var(--text-4);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.popup-close:hover {
+  color: var(--text-2);
+}
+
+/* One column per day, each a stack of the buckets falling due that day */
+.forecast-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-bottom: 14px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.forecast-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.forecast-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.forecast-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+}
+
 .forecast-chart {
   display: flex;
   align-items: flex-end;
-  gap: 2px;
-  height: 74px;
-  margin-bottom: 3px;
+  gap: 3px;
+  height: 200px;
 }
 
-.forecast-day {
-  flex: 1;
+.forecast-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 18px;
+  min-width: 18px;
+  height: 100%;
+  cursor: default;
+}
+
+.forecast-col:hover .forecast-stack {
+  outline: 1px solid var(--text-3);
+}
+
+.forecast-stack {
   display: flex;
   flex-direction: column-reverse;
-  justify-content: flex-start;
-  height: 100%;
-  border-radius: 3px 3px 0 0;
+  width: 100%;
+  border-radius: 2px 2px 0 0;
   overflow: hidden;
-  background: var(--surface-3);
 }
 
 .forecast-seg {
   display: block;
   width: 100%;
+  min-height: 1px;
 }
 
-/* Still scheduled, but this card is not practising that bucket */
-.forecast-seg.forecast-excluded {
-  opacity: 0.18;
+.forecast-axis {
+  display: flex;
+  gap: 3px;
+  margin-top: 5px;
 }
 
-.forecast-total {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
+.forecast-tick {
+  width: 18px;
+  min-width: 18px;
+  font-size: 9px;
+  color: var(--text-4);
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.forecast-footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.forecast-footer .secondary-btn {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.forecast-range {
+  font-size: 13px;
   color: var(--text-3);
+}
+
+/* The concrete numbers for the day under the pointer */
+.forecast-tip {
+  position: fixed;
+  z-index: 210;
+  pointer-events: none;
+  min-width: 130px;
+  padding: 8px 10px;
+  font-size: 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px var(--shadow);
+}
+
+.forecast-tip-head {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.forecast-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.forecast-tip-bucket {
+  color: var(--text-3);
+}
+
+.forecast-tip-count {
+  margin-left: auto;
+  font-weight: 600;
 }
 
 .bucket-due {
   color: #d4880f;
   font-weight: 600;
+}
+
+.mode-forecast-btn {
+  background: var(--surface-3);
+  color: var(--text-3);
+  border-color: var(--border);
+}
+
+.mode-forecast-btn:hover {
+  background: var(--border-2);
 }
 
 .forecast-label {
@@ -845,6 +993,7 @@ body.dark .preview-queued {
 
 .mode-preview-btn,
 .mode-browse-btn,
+.mode-forecast-btn,
 .due-mode-btn,
 .action-btn-label {
   padding: 4px 12px;

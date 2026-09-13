@@ -16,6 +16,7 @@ import type {
 import {
   addHanziSynonym,
   getDueCount,
+  getDueForecast,
   getHanziSynonymHanzis,
   getLearnedWordsContaining,
   getNewWords,
@@ -434,6 +435,24 @@ router.post('/pick-new', async (req, res) => {
     console.error('Picking words failed:', error);
     res.status(500).json({ error: 'Could not pick words' });
   }
+});
+
+/** The stacked forecast, over a horizon the caller chooses */
+router.get('/forecast', (req, res) => {
+  const mode = req.query.mode as PracticeMode;
+  if (!mode || !PRACTICE_MODES.includes(mode)) {
+    return res.status(400).json({ error: 'Valid mode is required' });
+  }
+  const days = Math.min(Math.max(parseInt(req.query.days as string) || 120, 1), 365);
+  res.json({
+    days: getDueForecast(
+      mode,
+      parseCategoryList(req.query.categories),
+      parseCategoryList(req.query.excludedCategories),
+      req.query.characterMode === 'true',
+      days
+    ),
+  });
 });
 
 router.get('/due-count', (req, res) => {

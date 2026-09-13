@@ -41,6 +41,7 @@ import {
   generateSentenceRound,
   getSentencePoolSize,
   getSentenceQuestions,
+  getForecast,
   getStats,
   getWordCount,
   ensureSentenceAudio,
@@ -831,6 +832,20 @@ async function loadStats() {
 
 const BUCKET_LABELS = ['now', '5m', '30m', '4h', '1d', '3d', '7d', '14d', '30d', '60d'];
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_LABELS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 function makeBucketTimings(s: Stats): string {
   return (
@@ -860,7 +875,6 @@ function makeBucketBar(s: Stats): string {
         const state = off ? 'not practised' : 'practised';
         return (
           `<button class="bucket-count${off}" data-bucket="${i}" ` +
-          `style="--bucket-colour:${bucketColour(i, s.buckets.length)}" ` +
           `title="Bucket ${i}: ${count} total, ${due} due — ${state}, click to change">` +
           `${dueLabel}${count}</button>`
         );
@@ -892,59 +906,6 @@ function bucketColour(bucket: number, bucketCount: number): string {
   return `hsl(${Math.round(8 + t * 142)} 58% 50%)`;
 }
 
-function makeForecastTimings(s: Stats): string {
-  const today = new Date();
-  return (s.dueByDay ?? [])
-    .map((count, i) => {
-      const d = new Date(today);
-      d.setDate(d.getDate() + i);
-      const label = i === 0 ? 'today' : WEEKDAY_LABELS[d.getDay()];
-      const total = count > 0 ? `<span class="forecast-total">${count}</span>` : '';
-      return `<span class="bucket-timing">${label}${total}</span>`;
-    })
-    .join('');
-}
-
-/**
- * Seven days across, each a stack of the buckets falling due that day.
- *
- * Heights are shares of the busiest day rather than of an absolute scale, since what the chart
- * is for is spotting the days that will be heavy. Buckets the card does not practise are still
- * drawn — they are still scheduled — but faded, so the bar is not read as a promise of work
- * that will not be offered.
- */
-function makeForecastBar(s: Stats): string {
-  const key = modeKey(s.mode, s.characterMode);
-  const days = s.dueByDayBucket ?? [];
-  const bucketCount = s.buckets.length;
-  const busiest = Math.max(1, ...(s.dueByDay ?? [0]));
-  const today = new Date();
-
-  return days
-    .map((byBucket, day) => {
-      const d = new Date(today);
-      d.setDate(d.getDate() + day);
-      const dayLabel = day === 0 ? 'today' : d.toDateString();
-      const segments = byBucket
-        .map((count, bucket) => {
-          if (count === 0) {
-            return '';
-          }
-          const off = bucketIsOn(key, bucket) ? '' : ' forecast-excluded';
-          // A share of the busiest day, with a floor so one word is still something to see
-          const height = Math.max(2, Math.round((count / busiest) * 100));
-          return (
-            `<span class="forecast-seg${off}" style="height:${height}%;` +
-            `background:${bucketColour(bucket, bucketCount)}" ` +
-            `title="${dayLabel} · bucket ${bucket}: ${count}"></span>`
-          );
-        })
-        .join('');
-      return `<span class="forecast-day" title="${dayLabel}: ${s.dueByDay[day]} due">${segments}</span>`;
-    })
-    .join('');
-}
-
 function updateStatsInPlace(stats: Stats[]): void {
   for (const s of stats) {
     const card = statsDiv.querySelector(
@@ -956,8 +917,6 @@ function updateStatsInPlace(stats: Stats[]): void {
     card.querySelector('.mode-card-stats')!.textContent = `${s.learned} learned`;
     card.querySelector('.bucket-timings:not(.forecast-timings)')!.innerHTML = makeBucketTimings(s);
     card.querySelector('.bucket-bar')!.innerHTML = makeBucketBar(s);
-    card.querySelector('.forecast-timings')!.innerHTML = makeForecastTimings(s);
-    card.querySelector('.forecast-chart')!.innerHTML = makeForecastBar(s);
     const dueBtn = card.querySelector('.due-mode-btn') as HTMLButtonElement;
     const due = dueInSelectedBuckets(s);
     dueBtn.textContent = `${due} due`;
@@ -992,13 +951,12 @@ async function renderStats(stats: Stats[]) {
       const cardKey = modeKey(s.mode, cm);
       const bucketTimings = makeBucketTimings(s);
       const bucketBar = makeBucketBar(s);
-      const forecastTimings = makeForecastTimings(s);
-      const forecastBar = makeForecastBar(s);
       const filtered = hasCategoryFilter() ? ' filtered' : '';
       const due = dueInSelectedBuckets(s);
       const dueBtn = `<button class="due-mode-btn${filtered}" data-mode="${s.mode}" data-charmode="${cm}" data-count="${due}" ${due === 0 ? 'disabled' : ''}>${due} due</button>`;
       const previewBtn = `<button class="mode-preview-btn${filtered}${previewMode === cardKey ? ' active' : ''}" data-mode="${s.mode}" data-charmode="${cm}" ${s.newWordsCount === 0 ? 'disabled' : ''}>${s.newWordsCount} new</button>`;
       const browseBtn = `<button class="mode-browse-btn${browseMode === cardKey ? ' active' : ''}" data-mode="${s.mode}" data-charmode="${cm}">Browse</button>`;
+      const forecastBtn = `<button class="mode-forecast-btn" data-mode="${s.mode}" data-charmode="${cm}">Forecast</button>`;
       const presets = [10, 20, 30, 40, 50];
       const reviewCount = getModeWordCount(s.mode, cm, 'review');
       const randomCount = getModeWordCount(s.mode, cm, 'random');
@@ -1030,9 +988,6 @@ async function renderStats(stats: Stats[]) {
         </div>
         <div class="mode-card-body">
           <div class="mode-card-body-inner">
-          <div class="forecast-label">Due in next 7 days</div>
-          <div class="forecast-chart">${forecastBar}</div>
-          <div class="bucket-timings forecast-timings">${forecastTimings}</div>
           <div class="bucket-timings">${bucketTimings}</div>
           <div class="bucket-bar">${bucketBar}</div>
           <div class="mode-card-actions-pair">
@@ -1040,7 +995,7 @@ async function renderStats(stats: Stats[]) {
             ${randomRow}
           </div>
           <div class="mode-card-actions">
-            ${browseBtn}${previewBtn}${dueBtn}
+            ${browseBtn}${previewBtn}${dueBtn}${forecastBtn}
           </div>
           <div class="preview-section hidden" data-key="${cardKey}"></div>
           <div class="browse-section hidden" data-key="${cardKey}"></div>
@@ -1153,6 +1108,14 @@ async function renderStats(stats: Stats[]) {
       previewMode = key;
       setPreviewBtnActive(key);
       loadPreviewPage(0, btn as HTMLButtonElement);
+    });
+  });
+
+  // Forecast buttons
+  statsDiv.querySelectorAll('.mode-forecast-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = (btn as HTMLElement).dataset.mode as PracticeMode;
+      void openForecast(mode, cardCharMode(btn));
     });
   });
 
@@ -3205,6 +3168,176 @@ statsDiv.addEventListener('click', (e) => {
     dueBtn.textContent = `${due} due`;
     dueBtn.disabled = due === 0;
     dueBtn.dataset.count = String(due);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------
+// The forecast: what falls due on each of the coming days, and which buckets it comes from.
+//
+// Its own popup rather than a row on the card, because a month of days needs the width of the
+// window and a card has none to spare.
+// ---------------------------------------------------------------------------------------------
+
+const forecastPopup = document.getElementById('forecast-popup')!;
+const forecastTitle = document.getElementById('forecast-title')!;
+const forecastLegend = document.getElementById('forecast-legend')!;
+const forecastChart = document.getElementById('forecast-chart')!;
+const forecastAxis = document.getElementById('forecast-axis')!;
+const forecastTip = document.getElementById('forecast-tip')!;
+const forecastRange = document.getElementById('forecast-range')!;
+const forecastMoreBtn = document.getElementById('forecast-more-btn') as HTMLButtonElement;
+const forecastCloseBtn = document.getElementById('forecast-close-btn')!;
+
+/** A month at a time, since that is the horizon anyone plans over; more on request */
+const FORECAST_PAGE = 30;
+const FORECAST_MAX = 365;
+
+let forecastMode: PracticeMode = 'hanzi2pinyin';
+let forecastCharMode = false;
+let forecastDays = FORECAST_PAGE;
+let forecastData: number[][] = [];
+
+function forecastDate(day: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + day);
+  return d;
+}
+
+function forecastDayLabel(day: number): string {
+  const d = forecastDate(day);
+  return day === 0 ? 'today' : `${d.getDate()} ${MONTH_LABELS[d.getMonth()]}`;
+}
+
+async function openForecast(mode: PracticeMode, charMode: boolean): Promise<void> {
+  forecastMode = mode;
+  forecastCharMode = charMode;
+  forecastDays = FORECAST_PAGE;
+  forecastTitle.textContent = `${MODE_LABELS[mode] ?? mode} · ${charMode ? 'characters' : 'words'}`;
+  forecastPopup.classList.remove('hidden');
+  await loadForecast();
+}
+
+function closeForecast(): void {
+  forecastPopup.classList.add('hidden');
+  forecastTip.classList.add('hidden');
+}
+
+async function loadForecast(): Promise<void> {
+  try {
+    const result = await withButtonBusy(forecastMoreBtn, 'Loading…', () =>
+      getForecast(
+        forecastMode,
+        getSelectedCategories(),
+        getExcludedCategories(),
+        forecastCharMode,
+        forecastDays
+      )
+    );
+    if (!result) {
+      return;
+    }
+    forecastData = result.days;
+    renderForecast();
+  } catch (error) {
+    forecastRange.textContent = error instanceof Error ? error.message : 'Could not load it';
+  }
+}
+
+function renderForecast(): void {
+  const bucketCount = forecastData[0]?.length ?? 0;
+  const totals = forecastData.map((byBucket) => byBucket.reduce((a, b) => a + b, 0));
+  const busiest = Math.max(1, ...totals);
+
+  forecastLegend.innerHTML = Array.from(
+    { length: bucketCount },
+    (_, bucket) =>
+      `<span class="forecast-key"><span class="forecast-swatch" ` +
+      `style="background:${bucketColour(bucket, bucketCount)}"></span>` +
+      `${BUCKET_LABELS[bucket] ?? bucket}</span>`
+  ).join('');
+
+  forecastChart.innerHTML = forecastData
+    .map((byBucket, day) => {
+      const segments = byBucket
+        .map((count, bucket) =>
+          count === 0
+            ? ''
+            : `<span class="forecast-seg" style="flex:${count} 0 auto;` +
+              `background:${bucketColour(bucket, bucketCount)}"></span>`
+        )
+        .join('');
+      // The column is as tall a share of the frame as its day is of the busiest one, and the
+      // segments divide that height between them by count — so both readings are to scale
+      const height = totals[day] === 0 ? 0 : Math.max(2, (totals[day] / busiest) * 100);
+      return (
+        `<span class="forecast-col" data-day="${day}">` +
+        `<span class="forecast-stack" style="height:${height}%">${segments}</span></span>`
+      );
+    })
+    .join('');
+
+  forecastAxis.innerHTML = forecastData
+    .map((_, day) => {
+      const show = day === 0 || forecastDate(day).getDate() === 1 || day % 7 === 0;
+      return `<span class="forecast-tick">${show ? forecastDayLabel(day) : ''}</span>`;
+    })
+    .join('');
+
+  const total = totals.reduce((a, b) => a + b, 0);
+  forecastRange.textContent = `${total} due over ${forecastDays} days, to ${forecastDayLabel(forecastDays - 1)}`;
+  forecastMoreBtn.disabled = forecastDays >= FORECAST_MAX;
+}
+
+/** The numbers themselves, for the day under the pointer */
+function showForecastTip(col: HTMLElement, e: MouseEvent): void {
+  const day = Number(col.dataset.day);
+  const byBucket = forecastData[day] ?? [];
+  const total = byBucket.reduce((a, b) => a + b, 0);
+  const d = forecastDate(day);
+  const rows = byBucket
+    .map((count, bucket) =>
+      count === 0
+        ? ''
+        : `<span class="forecast-tip-row"><span class="forecast-swatch" ` +
+          `style="background:${bucketColour(bucket, byBucket.length)}"></span>` +
+          `<span class="forecast-tip-bucket">${BUCKET_LABELS[bucket] ?? bucket}</span>` +
+          `<span class="forecast-tip-count">${count}</span></span>`
+    )
+    .join('');
+  forecastTip.innerHTML =
+    `<span class="forecast-tip-head">${WEEKDAY_LABELS[d.getDay()]} ${forecastDayLabel(day)}` +
+    ` · ${total} due</span>${rows}`;
+  forecastTip.classList.remove('hidden');
+  const margin = 14;
+  const width = forecastTip.offsetWidth;
+  const left = Math.min(e.clientX + margin, window.innerWidth - width - margin);
+  forecastTip.style.left = `${Math.max(margin, left)}px`;
+  forecastTip.style.top = `${Math.min(e.clientY + margin, window.innerHeight - forecastTip.offsetHeight - margin)}px`;
+}
+
+forecastChart.addEventListener('mousemove', (e) => {
+  const col = (e.target as HTMLElement).closest('.forecast-col') as HTMLElement | null;
+  if (col) {
+    showForecastTip(col, e);
+  } else {
+    forecastTip.classList.add('hidden');
+  }
+});
+forecastChart.addEventListener('mouseleave', () => forecastTip.classList.add('hidden'));
+
+forecastMoreBtn.addEventListener('click', () => {
+  forecastDays = Math.min(forecastDays + FORECAST_PAGE, FORECAST_MAX);
+  void loadForecast();
+});
+forecastCloseBtn.addEventListener('click', closeForecast);
+forecastPopup.addEventListener('click', (e) => {
+  if (e.target === forecastPopup) {
+    closeForecast();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !forecastPopup.classList.contains('hidden')) {
+    closeForecast();
   }
 });
 

@@ -135,6 +135,25 @@
         </div>
       </div>
 
+      <div id="forecast-popup" class="popup hidden">
+        <div class="popup-panel forecast-panel">
+          <div class="popup-header">
+            <strong id="forecast-title"></strong>
+            <button id="forecast-close-btn" class="popup-close" aria-label="Close">×</button>
+          </div>
+          <div id="forecast-legend" class="forecast-legend"></div>
+          <div class="forecast-scroll">
+            <div id="forecast-chart" class="forecast-chart"></div>
+            <div id="forecast-axis" class="forecast-axis"></div>
+          </div>
+          <div class="forecast-footer">
+            <button id="forecast-more-btn" class="secondary-btn">Load the next 30 days</button>
+            <span id="forecast-range" class="forecast-range"></span>
+          </div>
+        </div>
+        <div id="forecast-tip" class="forecast-tip hidden"></div>
+      </div>
+
       <div id="result-screen" class="screen">
         <h2>Session Complete!</h2>
 

@@ -3,6 +3,7 @@ import type {
   CedictEntry,
   CharacterInfo,
   CompleteResponse,
+  ForecastResponse,
   InferResponse,
   LookupResponse,
   MatchMode,
@@ -127,6 +128,24 @@ export function completePractice(
   attempts: PracticeAttemptReport[]
 ): Promise<CompleteResponse> {
   return apiPost('/practice/complete', { mode, results, characterMode, attempts });
+}
+
+/** Words falling due over the next `days` days, split by bucket */
+export function getForecast(
+  mode: PracticeMode,
+  categories: string[],
+  excludedCategories: string[],
+  characterMode: boolean,
+  days: number
+): Promise<ForecastResponse> {
+  const params = new URLSearchParams({
+    mode,
+    characterMode: String(characterMode),
+    days: String(days),
+  });
+  if (categories.length > 0) params.set('categories', categories.join(','));
+  if (excludedCategories.length > 0) params.set('excludedCategories', excludedCategories.join(','));
+  return apiGet(`/practice/forecast?${params}`);
 }
 
 export function getStats(categories: string[], excludedCategories: string[]): Promise<Stats[]> {
@@ -271,9 +290,7 @@ export function inferWord(hanzi: string): Promise<InferResponse> {
   return apiPost('/words/infer', { hanzi });
 }
 
-export function lookupHanzi(
-  hanzi: string
-): Promise<LookupResponse> {
+export function lookupHanzi(hanzi: string): Promise<LookupResponse> {
   return apiGet(`/words/lookup/${encodeURIComponent(hanzi)}`);
 }
 
@@ -322,7 +339,11 @@ export function resetWordProgress(hanzi: string, mode?: string): Promise<void> {
   return apiDelete(`/words/${encodeURIComponent(hanzi)}/progress${query}`);
 }
 
-export function resetWordBucket(hanzi: string, mode: string, toCharacterModeOnly = false): Promise<void> {
+export function resetWordBucket(
+  hanzi: string,
+  mode: string,
+  toCharacterModeOnly = false
+): Promise<void> {
   return apiPost(`/words/${encodeURIComponent(hanzi)}/reset-bucket`, { mode, toCharacterModeOnly });
 }
 
@@ -348,7 +369,10 @@ export function searchWords(
   return apiGet(`/words/search?${params}`);
 }
 
-export async function assessSpeech(audio: ArrayBuffer, hanzi: string): Promise<SpeechAssessResponse> {
+export async function assessSpeech(
+  audio: ArrayBuffer,
+  hanzi: string
+): Promise<SpeechAssessResponse> {
   const response = await fetch(
     `${API_BASE}/practice/speech-assess?hanzi=${encodeURIComponent(hanzi)}`,
     { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: audio }
