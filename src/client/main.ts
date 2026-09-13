@@ -3188,13 +3188,14 @@ const forecastRange = document.getElementById('forecast-range')!;
 const forecastMoreBtn = document.getElementById('forecast-more-btn') as HTMLButtonElement;
 const forecastCloseBtn = document.getElementById('forecast-close-btn')!;
 
-/** A month at a time, since that is the horizon anyone plans over; more on request */
+/** Four months to open with, then a month at a time on request */
+const FORECAST_START = 120;
 const FORECAST_PAGE = 30;
 const FORECAST_MAX = 365;
 
 let forecastMode: PracticeMode = 'hanzi2pinyin';
 let forecastCharMode = false;
-let forecastDays = FORECAST_PAGE;
+let forecastDays = FORECAST_START;
 let forecastData: number[][] = [];
 
 function forecastDate(day: number): Date {
@@ -3211,7 +3212,7 @@ function forecastDayLabel(day: number): string {
 async function openForecast(mode: PracticeMode, charMode: boolean): Promise<void> {
   forecastMode = mode;
   forecastCharMode = charMode;
-  forecastDays = FORECAST_PAGE;
+  forecastDays = FORECAST_START;
   forecastTitle.textContent = `${MODE_LABELS[mode] ?? mode} · ${charMode ? 'characters' : 'words'}`;
   forecastPopup.classList.remove('hidden');
   await loadForecast();
