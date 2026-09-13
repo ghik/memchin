@@ -744,6 +744,8 @@ body.dark .preview-queued {
   font-size: 12px;
   background: var(--border-2);
   border: 1px solid transparent;
+  /* The colour this bucket is drawn in above, which makes the row the chart's legend */
+  border-bottom: 2px solid var(--bucket-colour, transparent);
   border-radius: 3px;
   color: var(--text-2);
   font-family: inherit;
@@ -758,8 +760,10 @@ body.dark .preview-queued {
 .bucket-count.bucket-off {
   background: transparent;
   border-color: var(--border);
+  border-bottom-color: var(--bucket-colour, var(--border));
   color: var(--text-5);
   text-decoration: line-through;
+  opacity: 0.6;
 }
 
 .bucket-count.bucket-off .bucket-due {
@@ -790,13 +794,41 @@ body.dark .preview-queued {
   color: var(--text-2);
 }
 
-/* The forecast is a read-out, not a control */
-.forecast-bar .bucket-count {
-  cursor: default;
+/* Seven days across, each a stack of the buckets falling due that day */
+.forecast-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 74px;
+  margin-bottom: 3px;
 }
 
-.forecast-bar .bucket-count:hover {
-  border-color: transparent;
+.forecast-day {
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  height: 100%;
+  border-radius: 3px 3px 0 0;
+  overflow: hidden;
+  background: var(--surface-3);
+}
+
+.forecast-seg {
+  display: block;
+  width: 100%;
+}
+
+/* Still scheduled, but this card is not practising that bucket */
+.forecast-seg.forecast-excluded {
+  opacity: 0.18;
+}
+
+.forecast-total {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
 }
 
 .bucket-due {
@@ -809,15 +841,6 @@ body.dark .preview-queued {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-4);
-}
-
-.bucket-bar.forecast-bar {
-  margin-bottom: 6px;
-}
-
-.forecast-count.forecast-empty {
-  color: var(--text-5);
-  opacity: 0.55;
 }
 
 .mode-preview-btn,

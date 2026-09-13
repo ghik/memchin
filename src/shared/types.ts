@@ -165,6 +165,8 @@ export interface Stats {
   buckets: number[]; // count of words in each bucket (index = bucket number)
   dueBuckets: number[]; // count of due words in each bucket
   dueByDay: number[]; // count of words due each day for next 7 days in server local time (index 0 = today, includes overdue)
+  /** The same seven days, split by bucket: dueByDayBucket[day][bucket] */
+  dueByDayBucket: number[][];
 }
 
 export interface SynonymEntry {

@@ -860,6 +860,7 @@ function makeBucketBar(s: Stats): string {
         const state = off ? 'not practised' : 'practised';
         return (
           `<button class="bucket-count${off}" data-bucket="${i}" ` +
+          `style="--bucket-colour:${bucketColour(i, s.buckets.length)}" ` +
           `title="Bucket ${i}: ${count} total, ${due} due — ${state}, click to change">` +
           `${dueLabel}${count}</button>`
         );
@@ -881,27 +882,65 @@ function dueInSelectedBuckets(s: Stats): number {
   );
 }
 
-function makeForecastTimings(): string {
-  const today = new Date();
-  const labels: string[] = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(today);
-    d.setDate(d.getDate() + i);
-    labels.push(i === 0 ? 'today' : WEEKDAY_LABELS[d.getDay()]);
-  }
-  return labels.map((l) => `<span class="bucket-timing">${l}</span>`).join('');
+/**
+ * Buckets shade from warm to cool as they mature, which is what makes a stack of them readable
+ * at a glance: a day that is mostly red is a day of words you have only just met. The bucket
+ * pills carry the same colour, so the row below the chart doubles as its legend.
+ */
+function bucketColour(bucket: number, bucketCount: number): string {
+  const t = bucketCount > 1 ? bucket / (bucketCount - 1) : 0;
+  return `hsl(${Math.round(8 + t * 142)} 58% 50%)`;
 }
 
-function makeForecastBar(s: Stats): string {
+function makeForecastTimings(s: Stats): string {
   const today = new Date();
   return (s.dueByDay ?? [])
     .map((count, i) => {
       const d = new Date(today);
       d.setDate(d.getDate() + i);
-      const dayLabel = i === 0 ? 'today' : d.toDateString();
-      const cls =
-        count > 0 ? 'bucket-count forecast-count' : 'bucket-count forecast-count forecast-empty';
-      return `<span class="${cls}" title="${dayLabel}: ${count} due">${count}</span>`;
+      const label = i === 0 ? 'today' : WEEKDAY_LABELS[d.getDay()];
+      const total = count > 0 ? `<span class="forecast-total">${count}</span>` : '';
+      return `<span class="bucket-timing">${label}${total}</span>`;
+    })
+    .join('');
+}
+
+/**
+ * Seven days across, each a stack of the buckets falling due that day.
+ *
+ * Heights are shares of the busiest day rather than of an absolute scale, since what the chart
+ * is for is spotting the days that will be heavy. Buckets the card does not practise are still
+ * drawn — they are still scheduled — but faded, so the bar is not read as a promise of work
+ * that will not be offered.
+ */
+function makeForecastBar(s: Stats): string {
+  const key = modeKey(s.mode, s.characterMode);
+  const days = s.dueByDayBucket ?? [];
+  const bucketCount = s.buckets.length;
+  const busiest = Math.max(1, ...(s.dueByDay ?? [0]));
+  const today = new Date();
+
+  return days
+    .map((byBucket, day) => {
+      const d = new Date(today);
+      d.setDate(d.getDate() + day);
+      const dayLabel = day === 0 ? 'today' : d.toDateString();
+      const segments = byBucket
+        .map((count, bucket) => {
+          if (count === 0) {
+            return '';
+          }
+          const off = bucketIsOn(key, bucket) ? '' : ' forecast-excluded';
+          // A share of the busiest day, with a floor so one word is still something to see
+          const height = Math.max(2, Math.round((count / busiest) * 100));
+          return (
+            `<span class="forecast-seg${off}" style="height:${height}%;` +
+            `background:${bucketColour(bucket, bucketCount)}" ` +
+            `title="${dayLabel} · bucket ${bucket}: ${count}"></span>`
+          );
+        })
+        .join('');
+      return `<span class="forecast-day" title="${dayLabel}: ${s.dueByDay[day]} due">${segments}</span>`;
     })
     .join('');
 }
@@ -916,9 +955,9 @@ function updateStatsInPlace(stats: Stats[]): void {
     }
     card.querySelector('.mode-card-stats')!.textContent = `${s.learned} learned`;
     card.querySelector('.bucket-timings:not(.forecast-timings)')!.innerHTML = makeBucketTimings(s);
-    card.querySelector('.bucket-bar:not(.forecast-bar)')!.innerHTML = makeBucketBar(s);
-    card.querySelector('.forecast-timings')!.innerHTML = makeForecastTimings();
-    card.querySelector('.forecast-bar')!.innerHTML = makeForecastBar(s);
+    card.querySelector('.bucket-bar')!.innerHTML = makeBucketBar(s);
+    card.querySelector('.forecast-timings')!.innerHTML = makeForecastTimings(s);
+    card.querySelector('.forecast-chart')!.innerHTML = makeForecastBar(s);
     const dueBtn = card.querySelector('.due-mode-btn') as HTMLButtonElement;
     const due = dueInSelectedBuckets(s);
     dueBtn.textContent = `${due} due`;
@@ -953,7 +992,7 @@ async function renderStats(stats: Stats[]) {
       const cardKey = modeKey(s.mode, cm);
       const bucketTimings = makeBucketTimings(s);
       const bucketBar = makeBucketBar(s);
-      const forecastTimings = makeForecastTimings();
+      const forecastTimings = makeForecastTimings(s);
       const forecastBar = makeForecastBar(s);
       const filtered = hasCategoryFilter() ? ' filtered' : '';
       const due = dueInSelectedBuckets(s);
@@ -992,8 +1031,8 @@ async function renderStats(stats: Stats[]) {
         <div class="mode-card-body">
           <div class="mode-card-body-inner">
           <div class="forecast-label">Due in next 7 days</div>
+          <div class="forecast-chart">${forecastBar}</div>
           <div class="bucket-timings forecast-timings">${forecastTimings}</div>
-          <div class="bucket-bar forecast-bar">${forecastBar}</div>
           <div class="bucket-timings">${bucketTimings}</div>
           <div class="bucket-bar">${bucketBar}</div>
           <div class="mode-card-actions-pair">
@@ -3147,7 +3186,7 @@ statsDiv.addEventListener('click', (e) => {
   const pill = target.closest('.bucket-count') as HTMLElement | null;
   const allBtn = target.closest('.bucket-all-btn') as HTMLElement | null;
   const clicked = pill ?? allBtn;
-  if (!clicked || clicked.closest('.forecast-bar')) {
+  if (!clicked) {
     return;
   }
   const card = clicked.closest('.mode-card') as HTMLElement;
@@ -3160,7 +3199,7 @@ statsDiv.addEventListener('click', (e) => {
     toggleBucket(key, Number(pill!.dataset.bucket));
   }
   if (stats) {
-    card.querySelector('.bucket-bar:not(.forecast-bar)')!.innerHTML = makeBucketBar(stats);
+    card.querySelector('.bucket-bar')!.innerHTML = makeBucketBar(stats);
     const dueBtn = card.querySelector('.due-mode-btn') as HTMLButtonElement;
     const due = dueInSelectedBuckets(stats);
     dueBtn.textContent = `${due} due`;

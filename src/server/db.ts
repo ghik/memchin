@@ -938,6 +938,7 @@ export function getStats(
   buckets: number[];
   dueBuckets: number[];
   dueByDay: number[];
+  dueByDayBucket: number[][];
 } {
   const f = getWordFilters(mode, categories, excludedCategories, characterMode);
   const baseJoin = `FROM words w JOIN progress p ON w.hanzi = p.hanzi WHERE p.mode = ? AND p.bucket IS NOT NULL ${f.wordFilter}`;
@@ -971,25 +972,30 @@ export function getStats(
     dueBuckets[row.bucket as number] = row.cnt as number;
   }
 
-  // Words due in the next 7 days, bucketed by calendar day in server-local time.
-  // Overdue items (dayOffset < 0) collapse into today (index 0).
+  // Words due in the next 7 days, bucketed by calendar day in server-local time, and split by
+  // bucket within the day so the forecast can be read as a stack. Overdue items (dayOffset < 0)
+  // collapse into today (index 0).
   const dueByDay = new Array(7).fill(0);
+  const dueByDayBucket: number[][] = Array.from({ length: 7 }, () =>
+    new Array(MAX_BUCKET + 1).fill(0)
+  );
   for (const row of queryRows(
     `SELECT
        CAST(julianday(date(p.next_eligible, 'localtime')) - julianday(date('now', 'localtime')) AS INTEGER) AS dayOffset,
-       COUNT(*) as cnt
+       p.bucket, COUNT(*) as cnt
      ${baseJoin} AND date(p.next_eligible, 'localtime') < date('now', '+7 days', 'localtime')
-     GROUP BY dayOffset`,
+     GROUP BY dayOffset, p.bucket`,
     baseParams,
     (r) => r
   )) {
     const offset = Math.max(0, row.dayOffset as number);
     if (offset < 7) {
       dueByDay[offset] += row.cnt as number;
+      dueByDayBucket[offset][row.bucket as number] += row.cnt as number;
     }
   }
 
-  return { totalWords, learned, dueForReview, buckets, dueBuckets, dueByDay };
+  return { totalWords, learned, dueForReview, buckets, dueBuckets, dueByDay, dueByDayBucket };
 }
 
 export function getDueCount(
