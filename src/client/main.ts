@@ -887,6 +887,21 @@ function makeBucketBar(s: Stats): string {
   );
 }
 
+/**
+ * What is coming today and tomorrow, counted the way the due button counts: only the buckets
+ * this card actually practises. Sits in the header, so it is still there when the card is
+ * collapsed and the chart is two clicks away.
+ */
+function dueSoonLabel(s: Stats): string {
+  const key = modeKey(s.mode, s.characterMode);
+  const forDay = (day: number) =>
+    (s.dueSoon?.[day] ?? []).reduce(
+      (sum, count, bucket) => sum + (bucketIsOn(key, bucket) ? count : 0),
+      0
+    );
+  return `${s.learned} learned · ${forDay(0)} today · ${forDay(1)} tomorrow`;
+}
+
 /** What the due button offers, once the buckets turned off are taken out of it */
 function dueInSelectedBuckets(s: Stats): number {
   const key = modeKey(s.mode, s.characterMode);
@@ -914,7 +929,7 @@ function updateStatsInPlace(stats: Stats[]): void {
     if (!card) {
       return;
     }
-    card.querySelector('.mode-card-stats')!.textContent = `${s.learned} learned`;
+    card.querySelector('.mode-card-stats')!.textContent = dueSoonLabel(s);
     card.querySelector('.bucket-timings:not(.forecast-timings)')!.innerHTML = makeBucketTimings(s);
     card.querySelector('.bucket-bar')!.innerHTML = makeBucketBar(s);
     const dueBtn = card.querySelector('.due-mode-btn') as HTMLButtonElement;
@@ -984,7 +999,7 @@ async function renderStats(stats: Stats[]) {
       <div class="mode-card${collapsed ? ' collapsed' : ''}" data-mode="${s.mode}" data-charmode="${cm}" data-key="${cardKey}">
         <div class="mode-card-header">
           <strong>${label}</strong>
-          <span class="mode-card-stats">${s.learned} learned</span>
+          <span class="mode-card-stats">${dueSoonLabel(s)}</span>
         </div>
         <div class="mode-card-body">
           <div class="mode-card-body-inner">
@@ -3163,6 +3178,7 @@ statsDiv.addEventListener('click', (e) => {
   }
   if (stats) {
     card.querySelector('.bucket-bar')!.innerHTML = makeBucketBar(stats);
+    card.querySelector('.mode-card-stats')!.textContent = dueSoonLabel(stats);
     const dueBtn = card.querySelector('.due-mode-btn') as HTMLButtonElement;
     const due = dueInSelectedBuckets(stats);
     dueBtn.textContent = `${due} due`;

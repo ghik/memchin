@@ -937,6 +937,8 @@ export function getStats(
   dueForReview: number;
   buckets: number[];
   dueBuckets: number[];
+  /** Today and tomorrow, split by bucket, so the card can show what is coming at a glance */
+  dueSoon: number[][];
 } {
   const f = getWordFilters(mode, categories, excludedCategories, characterMode);
   const baseJoin = `FROM words w JOIN progress p ON w.hanzi = p.hanzi WHERE p.mode = ? AND p.bucket IS NOT NULL ${f.wordFilter}`;
@@ -970,7 +972,9 @@ export function getStats(
     dueBuckets[row.bucket as number] = row.cnt as number;
   }
 
-  return { totalWords, learned, dueForReview, buckets, dueBuckets };
+  const dueSoon = getDueForecast(mode, categories, excludedCategories, characterMode, 2);
+
+  return { totalWords, learned, dueForReview, buckets, dueBuckets, dueSoon };
 }
 
 /**

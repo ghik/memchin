@@ -169,6 +169,8 @@ export interface Stats {
   newWordsCount: number;
   buckets: number[]; // count of words in each bucket (index = bucket number)
   dueBuckets: number[]; // count of due words in each bucket
+  /** Today and tomorrow, split by bucket: dueSoon[day][bucket] */
+  dueSoon: number[][];
 }
 
 export interface SynonymEntry {
