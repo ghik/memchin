@@ -1213,6 +1213,50 @@ body.dark .preview-queued {
   font-size: 24px;
 }
 
+/*
+ * The question's glosses. A gloss written to tell a word from its near-synonyms is prose, so it
+ * has to be allowed to wrap — .translation-item is nowrap for the inline lists elsewhere — and
+ * the type comes down as the text grows, since 24px of prose fills the card.
+ */
+.prompt-glosses .translation-item {
+  white-space: normal;
+}
+
+.prompt-glosses.stacked {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 32em;
+  text-align: left;
+}
+
+/* A marker only when there is more than one sense, where the line break alone is ambiguous */
+.prompt-glosses.stacked.several .translation-item {
+  padding-left: 1em;
+  text-indent: -1em;
+}
+
+.prompt-glosses.stacked.several .translation-item::before {
+  content: '·';
+  color: var(--btn-review-color);
+  margin-right: 0.5em;
+}
+
+.prompt-glosses-medium {
+  font-size: 20px;
+}
+
+.prompt-glosses-small {
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+/* Brackets illustrate the gloss; they should not read at the same weight as it */
+.gloss-aside {
+  font-size: 0.82em;
+  color: var(--text-3);
+}
+
 /* Sentence practice asks what to practise, and how much of it, before it starts a round */
 .sentence-pool-info {
   color: var(--text-3);

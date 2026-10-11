@@ -1329,6 +1329,70 @@ function formatTranslationsWithInferred(word: { english: string[]; aiEnglish?: s
   return `<span class="translations">${items.join(sep)}</span>`;
 }
 
+/**
+ * What stands in brackets in a gloss illustrates it rather than defines it — "(a way of life, a
+ * way of paying)" after "the form something takes". Set back a step so it does not compete with
+ * the meaning it is there to serve.
+ */
+const GLOSS_ASIDE_RE = /\(([^()]+)\)/g;
+
+function renderGlossSegment(seg: Segment): string {
+  if (seg.type === 'badge') {
+    return renderSegment(seg);
+  }
+  let html = '';
+  let from = 0;
+  for (const match of seg.text.matchAll(GLOSS_ASIDE_RE)) {
+    html += formatCedictRefs(seg.text.slice(from, match.index));
+    html += `<span class="gloss-aside">(${formatCedictRefs(match[1])})</span>`;
+    from = match.index + match[0].length;
+  }
+  return html + formatCedictRefs(seg.text.slice(from));
+}
+
+/** Past this a gloss is a line of prose rather than a label, and wants a line to itself */
+const GLOSS_IS_PROSE = 24;
+
+/**
+ * The glosses as the question shows them.
+ *
+ * Elsewhere they are a bullet-separated line, which is right for "to hope • a hope". A gloss
+ * written to distinguish a word from its near-synonyms is a sentence, and several of those on
+ * one line at 24px wrap mid-gloss with the separators lost inside the text. So a long list
+ * stacks one to a line, the type steps down as the whole grows, and the brackets recede.
+ */
+function formatPromptTranslations(word: { english: string[]; aiEnglish?: string[] }): string {
+  const items = [
+    ...word.english.map((text) => ({ text, inferred: false })),
+    ...(word.aiEnglish ?? []).map((text) => ({ text, inferred: true })),
+  ];
+  const longest = Math.max(0, ...items.map((item) => item.text.length));
+  const total = items.reduce((sum, item) => sum + item.text.length, 0);
+
+  // Stacking follows prose, not bulk: eight short glosses read better as a wrapped line than as
+  // a tall column of fragments, where one sentence-long gloss needs the line to itself
+  const classes = ['translations', 'prompt-glosses'];
+  if (longest > GLOSS_IS_PROSE) {
+    classes.push('stacked');
+    if (items.length > 1) {
+      classes.push('several');
+    }
+  }
+  if (total > 110) {
+    classes.push('prompt-glosses-small');
+  } else if (total > 64) {
+    classes.push('prompt-glosses-medium');
+  }
+
+  const rendered = items.map(
+    ({ text, inferred }) =>
+      `<span class="translation-item${inferred ? ' inferred' : ''}">` +
+      `${tokenizeBadges(text).map(renderGlossSegment).join('')}</span>`
+  );
+  const separator = classes.includes('stacked') ? '' : '<span class="english-sep"> • </span>';
+  return `<span class="${classes.join(' ')}">${rendered.join(separator)}</span>`;
+}
+
 const TRANSLATION_TRUNCATE_ABOVE = 10;
 const TRANSLATION_VISIBLE = 5;
 const ITEM_TRUNCATE_ABOVE = 30;
@@ -1631,7 +1695,7 @@ function renderPrompt(question: PracticeQuestion) {
   // Show example hints alongside the question
   if (currentMode === 'english2hanzi' || currentMode === 'english2pinyin') {
     // english->X mode: show english prompt, no clickable hanzi
-    let promptHtml = formatTranslationsWithInferred(word);
+    let promptHtml = formatPromptTranslations(word);
     const polishHtml = formatPolish(word.polish);
     if (polishHtml) {
       promptHtml += `<div class="prompt-polish">${polishHtml}</div>`;
