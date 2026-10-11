@@ -1351,34 +1351,24 @@ function renderGlossSegment(seg: Segment): string {
 }
 
 /**
- * The glosses as the question shows them: one line, bullet-separated, as elsewhere.
+ * The glosses as the question shows them: one line, bullet-separated, at one size, as elsewhere.
  *
- * What the question needs beyond that is room to breathe. A gloss written to distinguish a word
- * from its near-synonyms is a sentence, and .translation-item is nowrap for the inline lists
- * elsewhere, so it could not wrap at all; the type stays at 24px for a label and comes down as
- * the text grows; and the brackets, which illustrate rather than define, step back.
+ * What the question needs beyond that is room. A gloss written to distinguish a word from its
+ * near-synonyms is a sentence, and .translation-item is nowrap for the inline lists elsewhere,
+ * so it could not wrap at all. And the brackets, which illustrate rather than define, step back.
  */
 function formatPromptTranslations(word: { english: string[]; aiEnglish?: string[] }): string {
   const items = [
     ...word.english.map((text) => ({ text, inferred: false })),
     ...(word.aiEnglish ?? []).map((text) => ({ text, inferred: true })),
   ];
-  const total = items.reduce((sum, item) => sum + item.text.length, 0);
-
-  const classes = ['translations', 'prompt-glosses'];
-  if (total > 110) {
-    classes.push('prompt-glosses-small');
-  } else if (total > 64) {
-    classes.push('prompt-glosses-medium');
-  }
-
   const rendered = items.map(
     ({ text, inferred }) =>
       `<span class="translation-item${inferred ? ' inferred' : ''}">` +
       `${tokenizeBadges(text).map(renderGlossSegment).join('')}</span>`
   );
   return (
-    `<span class="${classes.join(' ')}">` +
+    `<span class="translations prompt-glosses">` +
     `${rendered.join('<span class="english-sep"> • </span>')}</span>`
   );
 }

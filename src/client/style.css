@@ -1216,25 +1216,15 @@ body.dark .preview-queued {
 /*
  * The question's glosses. A gloss written to tell a word from its near-synonyms is prose, so it
  * has to be allowed to wrap — .translation-item is nowrap for the inline lists elsewhere — and
- * the type comes down as the text grows, since 24px of prose fills the card.
+ * held to a measure rather than running to the card's edges.
  */
-.prompt-glosses .translation-item {
-  white-space: normal;
-}
-
-/* Keeps a long list off the card's edges without stacking it */
 .prompt-glosses {
   display: inline-block;
   max-width: 34em;
 }
 
-.prompt-glosses-medium {
-  font-size: 20px;
-}
-
-.prompt-glosses-small {
-  font-size: 17px;
-  line-height: 1.45;
+.prompt-glosses .translation-item {
+  white-space: normal;
 }
 
 /* Brackets illustrate the gloss; they should not read at the same weight as it */
