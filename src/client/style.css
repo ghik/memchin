@@ -1222,24 +1222,10 @@ body.dark .preview-queued {
   white-space: normal;
 }
 
-.prompt-glosses.stacked {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 32em;
-  text-align: left;
-}
-
-/* A marker only when there is more than one sense, where the line break alone is ambiguous */
-.prompt-glosses.stacked.several .translation-item {
-  padding-left: 1em;
-  text-indent: -1em;
-}
-
-.prompt-glosses.stacked.several .translation-item::before {
-  content: '·';
-  color: var(--btn-review-color);
-  margin-right: 0.5em;
+/* Keeps a long list off the card's edges without stacking it */
+.prompt-glosses {
+  display: inline-block;
+  max-width: 34em;
 }
 
 .prompt-glosses-medium {

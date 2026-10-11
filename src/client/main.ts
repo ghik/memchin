@@ -1350,34 +1350,22 @@ function renderGlossSegment(seg: Segment): string {
   return html + formatCedictRefs(seg.text.slice(from));
 }
 
-/** Past this a gloss is a line of prose rather than a label, and wants a line to itself */
-const GLOSS_IS_PROSE = 24;
-
 /**
- * The glosses as the question shows them.
+ * The glosses as the question shows them: one line, bullet-separated, as elsewhere.
  *
- * Elsewhere they are a bullet-separated line, which is right for "to hope • a hope". A gloss
- * written to distinguish a word from its near-synonyms is a sentence, and several of those on
- * one line at 24px wrap mid-gloss with the separators lost inside the text. So a long list
- * stacks one to a line, the type steps down as the whole grows, and the brackets recede.
+ * What the question needs beyond that is room to breathe. A gloss written to distinguish a word
+ * from its near-synonyms is a sentence, and .translation-item is nowrap for the inline lists
+ * elsewhere, so it could not wrap at all; the type stays at 24px for a label and comes down as
+ * the text grows; and the brackets, which illustrate rather than define, step back.
  */
 function formatPromptTranslations(word: { english: string[]; aiEnglish?: string[] }): string {
   const items = [
     ...word.english.map((text) => ({ text, inferred: false })),
     ...(word.aiEnglish ?? []).map((text) => ({ text, inferred: true })),
   ];
-  const longest = Math.max(0, ...items.map((item) => item.text.length));
   const total = items.reduce((sum, item) => sum + item.text.length, 0);
 
-  // Stacking follows prose, not bulk: eight short glosses read better as a wrapped line than as
-  // a tall column of fragments, where one sentence-long gloss needs the line to itself
   const classes = ['translations', 'prompt-glosses'];
-  if (longest > GLOSS_IS_PROSE) {
-    classes.push('stacked');
-    if (items.length > 1) {
-      classes.push('several');
-    }
-  }
   if (total > 110) {
     classes.push('prompt-glosses-small');
   } else if (total > 64) {
@@ -1389,8 +1377,10 @@ function formatPromptTranslations(word: { english: string[]; aiEnglish?: string[
       `<span class="translation-item${inferred ? ' inferred' : ''}">` +
       `${tokenizeBadges(text).map(renderGlossSegment).join('')}</span>`
   );
-  const separator = classes.includes('stacked') ? '' : '<span class="english-sep"> • </span>';
-  return `<span class="${classes.join(' ')}">${rendered.join(separator)}</span>`;
+  return (
+    `<span class="${classes.join(' ')}">` +
+    `${rendered.join('<span class="english-sep"> • </span>')}</span>`
+  );
 }
 
 const TRANSLATION_TRUNCATE_ABOVE = 10;
