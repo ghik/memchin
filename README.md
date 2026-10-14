@@ -31,7 +31,11 @@ npm install
 
 **Google Cloud TTS** — Place `gcp-service-account-key.json` in the project root.
 
-**OpenAI** — Set `OPENAI_API_KEY` environment variable (used for example sentence generation).
+**OpenAI** — fetched from 1Password at launch. `.env.op` holds a secret *reference*, not the key,
+and the npm scripts that need it run under `op run`, which resolves the reference into the child
+process only — so the key is never written to disk, a dotfile or a shell history. It needs the
+1Password CLI (`op`) installed and signed in; point the reference at your own item to use a
+different vault or field, or export `OPENAI_API_KEY` yourself and drop the `op run` prefix.
 
 Both are optional — the app works without them, but audio and examples won't be generated for new words.
 
