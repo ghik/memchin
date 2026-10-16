@@ -19,22 +19,28 @@ const BUCKET_DELAYS_MINUTES = [
 export const MAX_BUCKET = BUCKET_DELAYS_MINUTES.length - 1;
 
 /** Nothing should come due between these hours, local time */
-const NIGHT_START_HOUR = 23;
+const NIGHT_START_HOUR = 0;
 const NIGHT_END_HOUR = 4;
 const NIGHT_SHIFT_HOURS = 5;
 
+/**
+ * The window does not wrap midnight as it stands, but it used to and may again, so both shapes
+ * are handled rather than leaving a `>= 0 ||` that silently matches every hour of the day.
+ */
 function isNight(date: Date): boolean {
   const hour = date.getHours();
-  return hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR;
+  return NIGHT_START_HOUR < NIGHT_END_HOUR
+    ? hour >= NIGHT_START_HOUR && hour < NIGHT_END_HOUR
+    : hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR;
 }
 
 /**
  * Moves a time that lands in the night past it, so nothing falls due while the learner is
  * asleep and greets them as a backlog in the morning.
  *
- * The shift is as wide as the window, so one pass normally clears it; the loop is for the
- * clocks going back, where the elapsed hours advance the local clock by one fewer and can
- * leave 23:00 at 03:00. Each pass moves absolute time forward, so it always terminates.
+ * The shift is wider than the window, so one pass clears it; the loop is for the clocks going
+ * back, where the elapsed hours advance the local clock by one fewer and can leave a time still
+ * inside. Each pass moves absolute time forward, so it always terminates.
  */
 export function shiftOutOfTheNight(date: Date): Date {
   const shifted = new Date(date);
