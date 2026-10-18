@@ -5,9 +5,6 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 /** The largest the pad gets: past this a stroke is more arm than wrist */
 const MAX_PAD_SIZE = 180;
 
-/** Strokes missed this many times in a row are shown, so a forgotten one does not end the quiz */
-const HINT_AFTER_MISSES = 3;
-
 function cssColor(name: string): string {
   return getComputedStyle(document.body).getPropertyValue(name).trim();
 }
@@ -72,16 +69,17 @@ function colors() {
 
 /**
  * Asks for `hanzi` to be written on a blank pad. Each stroke is checked as it is drawn against the
- * one that should come next, so a stroke out of order is a miss just as a misshapen one is.
- * `onDone` gets the number of strokes missed along the way; `onUnavailable` is called instead if
- * the character has no stroke data to check against.
+ * one that should come next, so a stroke out of order is a miss just as a misshapen one is, and the
+ * first miss ends the attempt: the character is missed already, and writing out the rest of it only
+ * delays the answer it is going to get. `onUnavailable` is called instead of `onDone` if the
+ * character has no stroke data to check against.
  *
  * Returns a function that abandons the quiz, for when the question goes away before it is done.
  */
 export function startWritingQuiz(
   container: HTMLElement,
   hanzi: string,
-  onDone: (mistakes: number) => void,
+  onDone: (correct: boolean) => void,
   onUnavailable: () => void
 ): () => void {
   const { svg, size } = createPad(container);
@@ -101,18 +99,25 @@ export function startWritingQuiz(
       }
     },
   });
-  void writer.quiz({
-    showHintAfterMisses: HINT_AFTER_MISSES,
-    onComplete: ({ totalMistakes }) => {
-      if (!cancelled) {
-        onDone(totalMistakes);
-      }
-    },
-  });
-  return () => {
+  /** Takes the quiz down, so nothing further is reported for a character that is done with */
+  const abandon = () => {
     cancelled = true;
     writer.cancelQuiz();
   };
+  void writer.quiz({
+    onMistake: () => {
+      if (!cancelled) {
+        abandon();
+        onDone(false);
+      }
+    },
+    onComplete: () => {
+      if (!cancelled) {
+        onDone(true);
+      }
+    },
+  });
+  return abandon;
 }
 
 /** The animation running now, stopped when the next one starts rather than left looping unseen */

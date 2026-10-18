@@ -1902,9 +1902,9 @@ function startWriting(question: PracticeQuestion) {
   cancelWriting = startWritingQuiz(
     writingPad,
     question.word.hanzi,
-    (mistakes) => {
+    (correct) => {
       cancelWriting = null;
-      handleWritten(question, mistakes);
+      handleWritten(question, correct);
     },
     () => {
       stopWriting();
@@ -1915,15 +1915,14 @@ function startWriting(question: PracticeQuestion) {
 
 /**
  * A character counts as written when every stroke went down right the first time — in order, in
- * the right direction and the right shape. A stroke missed is shown after a few tries, so the
- * character can still be finished, but it has been missed all the same.
+ * the right direction and the right shape. The first one that does not ends the attempt, which is
+ * why there is no count of mistakes to record: one is all it takes.
  */
-function handleWritten(question: PracticeQuestion, mistakes: number) {
+function handleWritten(question: PracticeQuestion, correct: boolean) {
   const hanzi = question.word.hanzi;
-  const correct = mistakes === 0;
   recordPracticeAttempt(
     hanzi,
-    correct ? hanzi : `${hanzi} (${mistakes} missed)`,
+    correct ? hanzi : `${hanzi} (wrong stroke)`,
     correct ? 'correct' : 'incorrect'
   );
   if (correct) {
@@ -1940,7 +1939,7 @@ function handleWritten(question: PracticeQuestion, mistakes: number) {
   showFinalFeedback(
     question,
     correct ? 'correct' : 'incorrect',
-    correct ? undefined : `✗ ${mistakes} mistake${mistakes === 1 ? '' : 's'}`
+    correct ? undefined : '✗ Wrong stroke'
   );
 }
 
