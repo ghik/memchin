@@ -8,9 +8,7 @@ import {
   stopRefresh,
 } from '../services/word-refresh.js';
 import type { RefreshOptions } from '../services/word-refresh.js';
-import type { PracticeMode } from '../../shared/types.js';
-
-const PRACTICE_MODES: PracticeMode[] = ['hanzi2pinyin', 'english2pinyin', 'english2hanzi'];
+import { PRACTICE_MODES, type PracticeMode } from '../../shared/types.js';
 
 function parseOptions(body: Record<string, unknown>): RefreshOptions {
   const options = { ...DEFAULT_REFRESH_OPTIONS };

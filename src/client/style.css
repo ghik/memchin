@@ -1292,6 +1292,55 @@ body.dark .preview-queued {
   color: var(--text-4);
 }
 
+/* Handwriting gives the reading above the meaning, the two of them standing in for the hanzi */
+.prompt-pinyin {
+  margin-bottom: 8px;
+  color: var(--text-2);
+}
+
+/*
+ * Handwriting answers on a pad instead of in the box: the box and Submit go, since the last
+ * stroke is the submission, and the pad stands centred over I don't know.
+ */
+#practice-screen.handwriting #answer-input,
+#practice-screen.handwriting #submit-btn {
+  display: none;
+}
+
+#practice-screen.handwriting .answer-section {
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Strokes are drawn on it, so a pen or a finger must not scroll or zoom the page instead */
+.writing-pad {
+  width: 100%;
+  max-width: 360px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.writing-grid {
+  display: block;
+  margin: 0 auto;
+  background: var(--input-bg);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--border);
+}
+
+.writing-grid line {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+/* The answer's own copy of the character, written out in order */
+.stroke-order {
+  width: 160px;
+  margin: 12px auto;
+}
+
 .hanzi-row {
   display: flex;
   align-items: center;

@@ -44,7 +44,18 @@ export interface Word extends WordCore {
   };
 }
 
-export type PracticeMode = 'hanzi2pinyin' | 'english2hanzi' | 'english2pinyin';
+/**
+ * `handwriting` asks for a character drawn stroke by stroke from its pinyin and meaning. It is
+ * marked in the browser, by the drawing itself, so the server never sees an answer to check.
+ */
+export type PracticeMode = 'hanzi2pinyin' | 'english2hanzi' | 'english2pinyin' | 'handwriting';
+
+export const PRACTICE_MODES: PracticeMode[] = [
+  'hanzi2pinyin',
+  'english2hanzi',
+  'english2pinyin',
+  'handwriting',
+];
 
 export interface Progress {
   id: number;

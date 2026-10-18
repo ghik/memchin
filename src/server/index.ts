@@ -4,6 +4,7 @@ import https from 'https';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 import {
   initDb,
   getAllCategories,
@@ -28,6 +29,8 @@ import type { Example } from '../shared/types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CERTS_DIR = path.join(__dirname, '../../certs');
+/** One JSON file per character, named after it, from Make Me a Hanzi by way of Hanzi Writer */
+const STROKES_DIR = path.dirname(createRequire(import.meta.url).resolve('hanzi-writer-data/package.json'));
 
 // Ensure all component characters of practiced multi-char words exist in the words table
 // and have char_queued_at set. This handles words added before character auto-add was implemented.
@@ -157,6 +160,10 @@ async function main() {
   app.get('/api/categories', (_req, res) => {
     res.json(getAllCategories());
   });
+
+  // Stroke data for the handwriting quiz. Under /api so the dev server proxies it like the rest;
+  // a character's strokes never change, so the browser need not ask twice.
+  app.use('/api/strokes', express.static(STROKES_DIR, { maxAge: '30d', immutable: true }));
 
   // Serve audio files
   app.use('/audio', express.static(path.join(__dirname, '../../data/audio')));

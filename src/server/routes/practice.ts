@@ -13,6 +13,7 @@ import type {
   StartResponse,
   Word,
 } from '../../shared/types.js';
+import { PRACTICE_MODES } from '../../shared/types.js';
 import {
   addHanziSynonym,
   getDueCount,
@@ -103,6 +104,14 @@ function createQuestion(word: Word, mode: PracticeMode, characterMode: boolean):
         bucket,
         containingWords,
       };
+    case 'handwriting':
+      return {
+        word: wordWithBreakdown,
+        prompt: `${word.pinyin} — ${word.english.join(', ')}`,
+        acceptedAnswers: [word.hanzi],
+        bucket,
+        containingWords,
+      };
   }
 }
 
@@ -125,7 +134,7 @@ router.post('/start', (req, res) => {
 
   if (
     !mode ||
-    !['hanzi2pinyin', 'english2hanzi', 'english2pinyin'].includes(mode)
+    !PRACTICE_MODES.includes(mode)
   ) {
     return res.status(400).json({ error: 'Valid mode is required' });
   }
@@ -179,6 +188,10 @@ router.post('/answer', (req, res) => {
   const word = getWordByHanzi(hanzi);
   if (!word) {
     return res.status(404).json({ error: 'Word not found' });
+  }
+
+  if (mode === 'handwriting') {
+    return res.status(400).json({ error: 'Handwriting is marked as it is drawn, not here' });
   }
 
   let correct: boolean;
@@ -365,7 +378,7 @@ router.get('/preview', (req, res) => {
 
   if (
     !mode ||
-    !['hanzi2pinyin', 'english2hanzi', 'english2pinyin'].includes(mode)
+    !PRACTICE_MODES.includes(mode)
   ) {
     return res.status(400).json({ error: 'Valid mode is required' });
   }
@@ -385,8 +398,6 @@ router.get('/preview', (req, res) => {
  * than the choice is worth. The cap bites in queue order, which is the order on screen.
  */
 const PICK_CANDIDATE_CAP = 400;
-
-const PRACTICE_MODES: PracticeMode[] = ['hanzi2pinyin', 'english2hanzi', 'english2pinyin'];
 
 router.post('/pick-new', async (req, res) => {
   const { mode, categories, excludedCategories, characterMode, count, reverse } = req.body as {
@@ -463,7 +474,7 @@ router.get('/due-count', (req, res) => {
 
   if (
     !mode ||
-    !['hanzi2pinyin', 'english2hanzi', 'english2pinyin'].includes(mode)
+    !PRACTICE_MODES.includes(mode)
   ) {
     return res.status(400).json({ error: 'Valid mode is required' });
   }
@@ -475,12 +486,7 @@ router.get('/due-count', (req, res) => {
 router.get('/stats', (req, res) => {
   const categories = parseCategoryList(req.query.categories);
   const excludedCategories = parseCategoryList(req.query.excludedCategories);
-  const modes: PracticeMode[] = [
-    'hanzi2pinyin',
-    'english2hanzi',
-    'english2pinyin',
-  ];
-  const stats = modes.flatMap((mode) =>
+  const stats = PRACTICE_MODES.flatMap((mode) =>
     [false, true].map((characterMode) => ({
       mode,
       characterMode,
@@ -540,7 +546,7 @@ router.get('/unqueued', (req, res) => {
 
   if (
     !mode ||
-    !['hanzi2pinyin', 'english2hanzi', 'english2pinyin'].includes(mode)
+    !PRACTICE_MODES.includes(mode)
   ) {
     return res.status(400).json({ error: 'Valid mode is required' });
   }
@@ -580,7 +586,7 @@ router.post('/learn-now', (req, res) => {
   if (!Array.isArray(hanzis) || hanzis.length === 0) {
     return res.status(400).json({ error: 'hanzis array is required' });
   }
-  if (!mode || !['hanzi2pinyin', 'english2hanzi', 'english2pinyin'].includes(mode)) {
+  if (!mode || !PRACTICE_MODES.includes(mode)) {
     return res.status(400).json({ error: 'Valid mode is required' });
   }
   for (const hanzi of hanzis) {

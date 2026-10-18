@@ -18,16 +18,15 @@
  *   npm run reinfer-words -- --abort       stop it now and roll back everything it wrote
  *
  * The queue to walk:
- *   --mode <hanzi2pinyin | english2pinyin | english2hanzi>   default english2pinyin
- *   --words | --characters                                   word or character mode, default words
+ *   --mode <hanzi2pinyin | english2pinyin | english2hanzi | handwriting>   default english2pinyin
+ *   --words | --characters                                                 word or character mode, default words
  *
  * Entries already carrying AI translations and examples are skipped, so an interrupted run can
  * simply be started again. --force redoes them.
  */
 import https from 'https';
-import type { PracticeMode } from '../shared/types.js';
+import { PRACTICE_MODES, type PracticeMode } from '../shared/types.js';
 
-const PRACTICE_MODES: PracticeMode[] = ['hanzi2pinyin', 'english2pinyin', 'english2hanzi'];
 const POLL_INTERVAL_MS = 2000;
 /** How long a restarting server is given to come back before following gives up */
 const SERVER_WAIT_MS = 30000;

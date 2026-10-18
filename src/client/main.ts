@@ -19,6 +19,7 @@ import type { Example, Stats } from '../shared/types.js';
 import { takesExamples } from '../shared/labels.js';
 import { usesWord } from '../shared/sentence-match.js';
 import { fromStamp } from '../shared/time.js';
+import { showStrokeOrder, startWritingQuiz } from './handwriting.js';
 import {
   toNumberedPinyin,
   validatePinyin,
@@ -88,6 +89,7 @@ const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement;
 const feedbackDiv = document.getElementById('feedback')!;
 const nextBtn = document.getElementById('next-btn')!;
 const skipBtn = document.getElementById('skip-btn')!;
+const writingPad = document.getElementById('writing-pad')!;
 
 const practiceActions = document.getElementById('practice-actions')!;
 
@@ -368,11 +370,17 @@ audioVolumeInput.addEventListener('input', () => {
 });
 
 categorySearch.addEventListener('input', filterCategoryList);
-const ALL_MODES: PracticeMode[] = ['hanzi2pinyin', 'english2pinyin', 'english2hanzi'];
+const ALL_MODES: PracticeMode[] = [
+  'hanzi2pinyin',
+  'english2pinyin',
+  'handwriting',
+  'english2hanzi',
+];
 
 /**
  * Which mode and scope pairs the UI offers. Not every combination is worth practising: English →
- * Hanzi is not practised at all, and English → Pinyin only over whole words.
+ * Hanzi is not practised at all, English → Pinyin only over whole words, and handwriting only
+ * over characters, since a word is written a character at a time anyway.
  *
  * A display rule, not a data one — the progress rows for the rest stay in the deck untouched, so
  * putting a pair back here brings its history back with it.
@@ -381,6 +389,7 @@ const PRACTISED_SCOPES: Record<PracticeMode, { words: boolean; characters: boole
   hanzi2pinyin: { words: true, characters: true },
   english2pinyin: { words: true, characters: false },
   english2hanzi: { words: false, characters: false },
+  handwriting: { words: false, characters: true },
 };
 
 function isPractised(mode: PracticeMode, characterMode: boolean): boolean {
@@ -480,7 +489,7 @@ let latestStats: Stats[] = [];
 // show it, and the first practice started would run in it
 let currentMode: PracticeMode = (() => {
   const saved = localStorage.getItem('mode') as PracticeMode | null;
-  return saved && isPractised(saved, false) ? saved : 'hanzi2pinyin';
+  return saved && PRACTISED_MODES.includes(saved) ? saved : 'hanzi2pinyin';
 })();
 let questions: PracticeQuestion[] = [];
 let currentIndex = 0;
@@ -657,6 +666,7 @@ const MODE_LABELS: Record<PracticeMode, string> = {
   hanzi2pinyin: 'Hanzi → Pinyin',
   english2hanzi: 'English → Hanzi',
   english2pinyin: 'English → Pinyin',
+  handwriting: 'Handwriting',
 };
 
 // Category selection state
@@ -1650,7 +1660,7 @@ function formatPolish(polish: string[] | undefined): string {
 
 // Format example hints for question (varies by mode)
 function formatExampleHints(examples: Example[]): string {
-  if (currentMode === 'english2hanzi' || currentMode === 'english2pinyin') {
+  if (isEnglishPrompt()) {
     // english->X: show english only (to not give away the answer)
     return examples.map((ex) => `<span class="ex-english">${ex.english}</span>`).join('<br>');
   } else {
@@ -1669,13 +1679,25 @@ function formatExampleAnswers(examples: Example[]): string {
     .join('<br>');
 }
 
+/** Whether the question is asked in English, which is everything but showing the hanzi itself */
+function isEnglishPrompt(): boolean {
+  return (
+    currentMode === 'english2hanzi' ||
+    currentMode === 'english2pinyin' ||
+    currentMode === 'handwriting'
+  );
+}
+
 /** Renders the question prompt for `question`, without touching the answer input or feedback */
 function renderPrompt(question: PracticeQuestion) {
   const word = question.word;
   // Show example hints alongside the question
-  if (currentMode === 'english2hanzi' || currentMode === 'english2pinyin') {
-    // english->X mode: show english prompt, no clickable hanzi
-    let promptHtml = formatPromptTranslations(word);
+  if (isEnglishPrompt()) {
+    // english->X mode: show english prompt, no clickable hanzi. Handwriting gives the reading
+    // too: what is asked for is the character's shape, not which character it is.
+    let promptHtml =
+      currentMode === 'handwriting' ? `<div class="prompt-pinyin">${word.pinyin}</div>` : '';
+    promptHtml += formatPromptTranslations(word);
     const polishHtml = formatPolish(word.polish);
     if (polishHtml) {
       promptHtml += `<div class="prompt-polish">${polishHtml}</div>`;
@@ -1692,7 +1714,9 @@ function renderPrompt(question: PracticeQuestion) {
       promptHtml += `<div class="prompt-rank">rank #${rank}</div>`;
     }
 
-    if (word.examples.length > 0) {
+    // Not for handwriting, where the reading and meaning already name the character and the pad
+    // needs the room below them
+    if (word.examples.length > 0 && currentMode !== 'handwriting') {
       promptHtml += `<div class="example-hint">${formatExampleHints(word.examples)}</div>`;
     }
     promptDiv.innerHTML = promptHtml;
@@ -1706,10 +1730,7 @@ function renderPrompt(question: PracticeQuestion) {
       promptDiv.innerHTML = hanziRow;
     }
   }
-  promptDiv.className =
-    currentMode === 'english2hanzi' || currentMode === 'english2pinyin'
-      ? 'prompt english-prompt'
-      : 'prompt';
+  promptDiv.className = isEnglishPrompt() ? 'prompt english-prompt' : 'prompt';
 }
 
 /** Re-renders what is on screen for `hanzi` after it was edited mid-practice */
@@ -1723,6 +1744,7 @@ function refreshPracticeView(hanzi: string) {
   const revealed = feedbackDiv.querySelector('.correct-answer');
   if (revealed) {
     revealed.innerHTML = formatFullAnswer(question);
+    mountStrokeOrder();
   }
 }
 
@@ -1775,6 +1797,8 @@ function showQuestion() {
   pendingAudioData = null;
   speechAttemptCount = 0;
   answerInput.classList.remove('has-audio', 'recording', 'assessing', 'invalid');
+  practiceScreen.classList.toggle('handwriting', currentMode === 'handwriting');
+  stopWriting();
   if (validationTimer !== null) {
     clearTimeout(validationTimer);
     validationTimer = null;
@@ -1787,6 +1811,7 @@ function showQuestion() {
     feedbackDiv.classList.remove('hidden', 'correct', 'incorrect', 'synonym');
     feedbackDiv.classList.add('correct');
     feedbackDiv.innerHTML = `<div class="correct-answer">${formatFullAnswer(question)}</div>`;
+    mountStrokeOrder();
     setFeedbackActions('');
     setAnswerRevealed(true);
     playAudio(question.word.hanzi);
@@ -1802,6 +1827,69 @@ function showQuestion() {
     setFeedbackActions('');
     submitBtn.classList.remove('hidden');
     skipBtn.classList.remove('hidden');
+    if (currentMode === 'handwriting') {
+      startWriting(question);
+    }
+  }
+}
+
+/** Abandons the character being written, if there is one, and takes the pad down */
+let cancelWriting: (() => void) | null = null;
+function stopWriting() {
+  cancelWriting?.();
+  cancelWriting = null;
+  writingPad.classList.add('hidden');
+}
+
+/** Puts up a blank pad for `question`, which is marked once its last stroke is in */
+function startWriting(question: PracticeQuestion) {
+  stopWriting();
+  writingPad.classList.remove('hidden');
+  cancelWriting = startWritingQuiz(
+    writingPad,
+    question.word.hanzi,
+    (mistakes) => {
+      cancelWriting = null;
+      handleWritten(question, mistakes);
+    },
+    () => {
+      stopWriting();
+      showTryAgain(`There are no strokes on record for ${question.word.hanzi} to check against.`);
+    }
+  );
+}
+
+/**
+ * A character counts as written when every stroke went down right the first time — in order, in
+ * the right direction and the right shape. A stroke missed is shown after a few tries, so the
+ * character can still be finished, but it has been missed all the same.
+ */
+function handleWritten(question: PracticeQuestion, mistakes: number) {
+  const hanzi = question.word.hanzi;
+  const correct = mistakes === 0;
+  recordPracticeAttempt(
+    hanzi,
+    correct ? hanzi : `${hanzi} (${mistakes} missed)`,
+    correct ? 'correct' : 'incorrect'
+  );
+  if (correct && !results.has(hanzi)) {
+    results.set(hanzi, roundNumber);
+  }
+  if (!correct) {
+    incorrectThisRound.push(question);
+  }
+  showFinalFeedback(
+    question,
+    correct ? 'correct' : 'incorrect',
+    correct ? undefined : `✗ ${mistakes} mistake${mistakes === 1 ? '' : 's'}`
+  );
+}
+
+/** Starts the stroke order animation in a revealed answer, which only handwriting puts there */
+function mountStrokeOrder() {
+  const target = feedbackDiv.querySelector<HTMLElement>('.stroke-order');
+  if (target) {
+    showStrokeOrder(target, target.dataset.hanzi!);
   }
 }
 
@@ -1857,6 +1945,9 @@ function formatFullAnswer(question: PracticeQuestion): string {
   // longer on the screen to be read off, so an answer that leaves half of it out leaves a gap
   let result =
     `${hanzi} ${pinyin}` +
+    (currentMode === 'handwriting'
+      ? `<div class="stroke-order" data-hanzi="${word.hanzi}"></div>`
+      : '') +
     `<div class="answer-english">${formatTranslationsWithInferred(word)}</div>` +
     polishBlock;
 
@@ -1915,6 +2006,9 @@ function showIncorrectFeedback(question: PracticeQuestion, prefix?: string) {
     answerInput.focus();
     submitBtn.classList.remove('hidden');
     skipBtn.classList.remove('hidden');
+    if (currentMode === 'handwriting') {
+      startWriting(question);
+    }
 
     submitBlocked = true;
     const unblock = () => {
@@ -2017,6 +2111,7 @@ function showFinalFeedback(
 ) {
   feedbackDiv.classList.remove('hidden', 'correct', 'incorrect', 'synonym');
   setFeedbackActions('');
+  stopWriting();
 
   if (type === 'correct') {
     feedbackDiv.classList.add('correct');
@@ -2028,6 +2123,7 @@ function showFinalFeedback(
     feedbackDiv.classList.add('incorrect');
     feedbackDiv.innerHTML = `<div class="correct-answer">${formatFullAnswer(question)}</div>`;
   }
+  mountStrokeOrder();
 
   setAnswerRevealed(true);
   playAudio(question.word.hanzi);
@@ -4581,6 +4677,7 @@ const MODE_SHORT: Record<string, string> = {
   hanzi2pinyin: 'hanzi→pinyin',
   english2pinyin: 'english→pinyin',
   english2hanzi: 'english→hanzi',
+  handwriting: 'handwriting',
 };
 
 function formatDue(nextEligible: string | null): string {

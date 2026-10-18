@@ -216,12 +216,22 @@ export async function initDb(): Promise<void> {
     db.run('ALTER TABLE words ADD COLUMN ai_english TEXT');
   }
 
-  // Clear char_queued_at for any chars that have already been practiced (cleanup for bad migrations)
-  db.run(`
-    UPDATE words SET char_queued_at = NULL
-    WHERE char_queued_at IS NOT NULL
-    AND EXISTS (SELECT 1 FROM progress p WHERE p.hanzi = words.hanzi AND p.bucket IS NOT NULL)
-  `);
+  // Once, when handwriting became a second character mode: char_queued_at used to be cleared
+  // as soon as a character was learned in any mode, which with only one character mode was the
+  // same as learned in it. Now it is kept, as queued_at is, so every character already learned
+  // waits to be met again in handwriting, the ones practised longest ago first.
+  if (getUserVersion() < 1) {
+    db.run(`
+      UPDATE words SET char_queued_at = (
+        SELECT MIN(p.last_practiced) FROM progress p
+        WHERE p.hanzi = words.hanzi AND p.bucket IS NOT NULL
+      )
+      WHERE char_queued_at IS NULL
+      AND length(hanzi) = 1
+      AND EXISTS (SELECT 1 FROM progress p WHERE p.hanzi = words.hanzi AND p.bucket IS NOT NULL)
+    `);
+    db.run('PRAGMA user_version = 1');
+  }
 
   // Re-queue words that were learned in at least one mode but had queued_at cleared by the old
   // upsertProgress (which unconditionally cleared queued_at on every practice). Now that queued_at
@@ -643,8 +653,7 @@ export function setCharQueuedAt(hanzi: string): void {
     .replace('T', ' ')
     .replace(/\.\d+Z$/, '');
   db.run(
-    `UPDATE words SET char_queued_at = ? WHERE hanzi = ? AND char_queued_at IS NULL
-     AND NOT EXISTS (SELECT 1 FROM progress p WHERE p.hanzi = words.hanzi AND p.bucket IS NOT NULL)`,
+    `UPDATE words SET char_queued_at = ? WHERE hanzi = ? AND char_queued_at IS NULL`,
     [now, hanzi]
   );
   // The UPDATE is conditional, so read back what actually landed
@@ -658,6 +667,14 @@ export function setCharQueuedAt(hanzi: string): void {
     }
     stmt.free();
   }
+}
+
+/** Which of the one-off migrations in initDb have run, kept in the database file itself */
+function getUserVersion(): number {
+  const stmt = db.prepare('PRAGMA user_version');
+  const version = stmt.step() ? (stmt.get()[0] as number) : 0;
+  stmt.free();
+  return version;
 }
 
 export function clearCharQueuedAt(hanzi: string): void {
