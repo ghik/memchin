@@ -1319,21 +1319,19 @@ body.dark .preview-queued {
   margin-bottom: 12px;
 }
 
-/* The squares to write in, wrapping to another line for a word too long for one */
+/* The strip the word is written on */
 .ink-pad {
-  /* Full width even while empty, so the squares can be sized to the room before they exist */
+  /* Full width even while empty, so the strip can be sized to the room before it exists */
   width: 100%;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
 
-/* Strokes are drawn on them, so a pen or a finger must not scroll or zoom the page instead */
-.ink-box {
+/* It is written on, so a pen or a finger must not scroll or zoom the page instead */
+.ink-pad,
+.ink-sheet {
   touch-action: none;
 }
 

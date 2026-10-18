@@ -1915,7 +1915,7 @@ function showQuestion() {
     if (currentMode === 'handwriting') {
       startWriting(question);
     } else if (isInkMode()) {
-      startInk(question);
+      startInk();
     }
   }
 }
@@ -1928,19 +1928,19 @@ function stopWriting() {
   writingPad.classList.add('hidden');
 }
 
-/** The squares being written on, if any */
+/** The pad being written on, if any */
 let inkPad: InkPad | null = null;
 
-/** Puts up a square per character of `question`'s word, to write in and have read back as text */
-function startInk(question: PracticeQuestion) {
+/** Puts up a strip to write the word on, to be read back as text */
+function startInk() {
   stopInk();
-  // Shown before the squares are made, so they can be sized to the room they have
+  // Shown before the strip is made, so it can be sized to the room it has
   inkPadDiv.classList.remove('hidden');
   inkActions.classList.remove('hidden');
-  inkPad = createInkPad(inkPadDiv, [...question.word.hanzi].length);
+  inkPad = createInkPad(inkPadDiv);
 }
 
-/** Takes the squares and their buttons down */
+/** Takes the pad and its buttons down */
 function stopInk() {
   inkPad?.destroy();
   inkPad = null;
@@ -2140,7 +2140,7 @@ function showIncorrectFeedback(question: PracticeQuestion, prefix?: string) {
     if (currentMode === 'handwriting') {
       startWriting(question);
     } else if (isInkMode()) {
-      startInk(question);
+      startInk();
     }
 
     submitBlocked = true;
@@ -2287,23 +2287,35 @@ function complainAboutAnswer(message: string) {
 }
 
 /**
+ * Which guess to take as the answer: the first that is as long as the word, and failing that the
+ * first of all.
+ *
+ * How many characters the word has is not what is being tested — the reading on the prompt says
+ * that much — and a recogniser that has run two characters into one or split one in two is wrong
+ * about the same ink rather than right about a different word. Which characters they are is the
+ * question, and that is left to the marking.
+ */
+function pickReading(reads: string[], expected: string): string {
+  const length = [...expected].length;
+  return reads.find((read) => [...read].length === length) ?? reads[0] ?? '';
+}
+
+/**
  * What is written on the ink pad, read as text, or nothing at all having said why.
  *
- * A reading that fails is not a wrong answer. The drawing is still on the pad, so the learner can
- * simply press Submit again — which is also the remedy for a character read as the wrong one,
- * since Try again is offered on every answer this mode marks.
+ * A reading that fails is not a wrong answer. The writing is still on the pad, so the learner can
+ * simply press Submit again — which is also the remedy for a word read as the wrong one, since
+ * Try again is offered on every answer this mode marks.
  */
-async function readDrawing(): Promise<string> {
+async function readDrawing(expected: string): Promise<string> {
   if (!inkPad || inkPad.isEmpty()) {
-    complainAboutAnswer('Write the characters on the pad first.');
+    complainAboutAnswer('Write the word on the pad first.');
     return '';
   }
   try {
     submitBtn.disabled = true;
-    const { reads } = await recognizeInk(inkPad.boxes());
-    // The best guess for each square, in reading order. A square left empty reads as nothing and
-    // makes the answer short, which is an answer in itself
-    const answer = reads.map((candidates) => candidates[0] ?? '').join('');
+    const { reads } = await recognizeInk(inkPad.ink());
+    const answer = pickReading(reads, expected);
     if (answer === '') {
       complainAboutAnswer('Could not make anything of that. Try writing it again.');
     }
@@ -2318,10 +2330,9 @@ async function readDrawing(): Promise<string> {
 
 // Handle answer submission
 async function handleSubmit() {
-  const answer = isInkMode() ? await readDrawing() : answerInput.value.trim();
-  if (!answer) return;
-
   const question = questions[currentIndex];
+  const answer = isInkMode() ? await readDrawing(question.word.hanzi) : answerInput.value.trim();
+  if (!answer) return;
 
   function markInvalid() {
     answerInput.classList.add('invalid');

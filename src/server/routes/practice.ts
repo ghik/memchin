@@ -268,21 +268,20 @@ router.post('/answer', (req, res) => {
   res.json(response);
 });
 
-/** A word is a few characters, not a page, and a character is not thousands of points */
-const MAX_INK_BOXES = 8;
-const MAX_INK_POINTS = 4000;
+/** A word is a few characters, not a page, and a few characters are not thousands of points */
+const MAX_INK_POINTS = 6000;
 
-/** Whether this is really one box of ink, before any of it is sent on to be read */
-function isInkBox(box: any): boolean {
+/** Whether this is really ink, before any of it is sent on to be read */
+function isInk(ink: any): boolean {
   return (
-    box !== null &&
-    typeof box === 'object' &&
-    Number.isFinite(box.width) &&
-    box.width > 0 &&
-    Number.isFinite(box.height) &&
-    box.height > 0 &&
-    Array.isArray(box.strokes) &&
-    box.strokes.every(
+    ink !== null &&
+    typeof ink === 'object' &&
+    Number.isFinite(ink.width) &&
+    ink.width > 0 &&
+    Number.isFinite(ink.height) &&
+    ink.height > 0 &&
+    Array.isArray(ink.strokes) &&
+    ink.strokes.every(
       (stroke: any) =>
         Array.isArray(stroke?.x) &&
         Array.isArray(stroke.y) &&
@@ -291,29 +290,29 @@ function isInkBox(box: any): boolean {
         stroke.x.length === stroke.t.length &&
         [...stroke.x, ...stroke.y, ...stroke.t].every((n: unknown) => Number.isFinite(n))
     ) &&
-    box.strokes.reduce((total: number, stroke: any) => total + stroke.x.length, 0) <= MAX_INK_POINTS
+    ink.strokes.reduce((total: number, stroke: any) => total + stroke.x.length, 0) <= MAX_INK_POINTS
   );
 }
 
 /**
- * What a drawing says, one reading per box.
+ * What a handwritten word says, as a list of guesses at the whole of it.
  *
  * The reading is done here rather than in the browser because it is someone else's service being
  * asked: the page would need its address and its request shape, and the answer would be worth no
- * more for having gone round the learner's phone to get here.
+ * more for having gone round the learner's phone to get here. Which guess to take is the caller's
+ * to decide, since the caller is the one that knows what was asked.
  */
 router.post('/recognize', async (req, res) => {
-  const { boxes } = (req.body ?? {}) as RecognizeInkRequest;
+  const { ink } = (req.body ?? {}) as RecognizeInkRequest;
 
-  if (!Array.isArray(boxes) || boxes.length === 0 || boxes.length > MAX_INK_BOXES) {
-    return res.status(400).json({ error: `boxes must be 1 to ${MAX_INK_BOXES} boxes of ink` });
-  }
-  if (!boxes.every(isInkBox)) {
-    return res.status(400).json({ error: 'Each box needs a size and strokes of matching x, y, t' });
+  if (!isInk(ink)) {
+    return res
+      .status(400)
+      .json({ error: 'ink needs a size and strokes of matching x, y and t arrays' });
   }
 
   try {
-    const response: RecognizeInkResponse = { reads: await Promise.all(boxes.map(recognizeInk)) };
+    const response: RecognizeInkResponse = { reads: await recognizeInk(ink) };
     res.json(response);
   } catch (error) {
     console.error('Reading the handwriting failed:', error);

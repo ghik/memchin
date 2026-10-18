@@ -5,7 +5,7 @@ import type {
   CompleteResponse,
   ForecastResponse,
   InferResponse,
-  InkBox,
+  Ink,
   LookupResponse,
   MatchMode,
   PracticeAttemptReport,
@@ -123,9 +123,9 @@ export function submitAnswer(
   return apiPost('/practice/answer', { mode, hanzi, answer });
 }
 
-/** What the drawing in each box says, best guess first */
-export function recognizeInk(boxes: InkBox[]): Promise<RecognizeInkResponse> {
-  return apiPost('/practice/recognize', { boxes });
+/** What the handwriting says, best guess at the whole word first */
+export function recognizeInk(ink: Ink): Promise<RecognizeInkResponse> {
+  return apiPost('/practice/recognize', { ink });
 }
 
 export function completePractice(

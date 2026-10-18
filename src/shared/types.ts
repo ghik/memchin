@@ -74,20 +74,20 @@ export interface InkStroke {
   t: number[];
 }
 
-/** What was drawn in one box, in that box's own pixel coordinates */
-export interface InkBox {
+/** What was written on the pad, in the pad's own pixel coordinates */
+export interface Ink {
   width: number;
   height: number;
   strokes: InkStroke[];
 }
 
 export interface RecognizeInkRequest {
-  boxes: InkBox[];
+  ink: Ink;
 }
 
-/** What each box says, best guess first; an empty list for a box with nothing drawn in it */
+/** What the ink says, best guess first, each guess a whole word; empty if nothing was written */
 export interface RecognizeInkResponse {
-  reads: string[][];
+  reads: string[];
 }
 
 export interface Progress {

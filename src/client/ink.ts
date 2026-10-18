@@ -1,138 +1,134 @@
 /**
- * A pad to write on, one ruled square per character of the word being asked for, which keeps the
- * ink so it can be sent off to be read.
+ * A pad to write a word on, which keeps the ink so that it can be sent off to be read.
  *
- * It does not mark anything and knows nothing about the answer: all it does is take down what was
- * drawn. A square per character rather than one long strip because a character is written inside a
- * square — and because reading each one on its own asks no recogniser to work out where one
- * character ends and the next begins.
+ * One strip, not a square per character: a word is written as a word, and working out where one
+ * character ends and the next begins is the recogniser's job — the same job it does for a phone's
+ * own handwriting keyboard. It also means the pad does not give away how many characters the word
+ * has, which a row of squares would.
+ *
+ * It marks nothing and knows nothing about the answer. All it does is take down what was drawn.
  */
-import { ruledSquare } from './handwriting.js';
-import type { InkBox, InkStroke } from '../shared/types.js';
+import type { Ink, InkStroke } from '../shared/types.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-/** The largest a square gets, as on the other pad: past this a stroke is more arm than wrist */
-const MAX_BOX_SIZE = 180;
+/** The widest the strip gets: a word written wider than this is written with the arm */
+const MAX_WIDTH = 420;
 
-/** Squares beyond this many go on another line rather than shrinking the whole row */
-const MAX_PER_ROW = 3;
-
-/** Has to match the gap the stylesheet puts between the squares, or the last one is cut off */
-const GAP = 8;
+/** How tall the strip is against its width, and the bounds on that: a character wants room */
+const ASPECT = 2.4;
+const MIN_HEIGHT = 120;
+const MAX_HEIGHT = 180;
 
 export interface InkPad {
-  /** What is on the pad, a square at a time, in the order the characters are written */
-  boxes(): InkBox[];
+  /** What is on the pad, with the size of the strip it was written on */
+  ink(): Ink;
   isEmpty(): boolean;
-  /** Takes back the last stroke drawn, wherever on the pad it was */
+  /** Takes back the last stroke drawn */
   undo(): void;
   clear(): void;
   /** Takes the pad down, for when the question goes away */
   destroy(): void;
 }
 
-interface Box {
-  svg: SVGSVGElement;
-  strokes: InkStroke[];
+/**
+ * A blank sheet to write on: a rounded box with one dashed line down the middle of it, which is
+ * there to write along rather than to divide anything up.
+ */
+function sheet(width: number, height: number): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  svg.classList.add('writing-grid', 'ink-sheet');
+  const middle = document.createElementNS(SVG_NS, 'line');
+  middle.setAttribute('x1', '0');
+  middle.setAttribute('y1', String(height / 2));
+  middle.setAttribute('x2', String(width));
+  middle.setAttribute('y2', String(height / 2));
+  svg.appendChild(middle);
+  return svg;
 }
 
-/** Puts `count` squares in `container` and lets them be drawn on with a finger, a pen or a mouse */
-export function createInkPad(container: HTMLElement, count: number): InkPad {
+/** Puts a strip in `container` and lets it be written on with a finger, a pen or a mouse */
+export function createInkPad(container: HTMLElement): InkPad {
   container.innerHTML = '';
-  const perRow = Math.min(count, MAX_PER_ROW);
   // Sized to the room the pad has, which it only has while it is on the screen. A width of zero
   // means it is not, and then the window is the best guess going
-  const room = container.clientWidth || Math.min(window.innerWidth - 32, MAX_BOX_SIZE * perRow);
-  const size = Math.min(MAX_BOX_SIZE, Math.floor((room - GAP * (perRow - 1)) / perRow));
+  const room = container.clientWidth || window.innerWidth - 32;
+  const width = Math.min(room, MAX_WIDTH);
+  const height = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(width / ASPECT)));
+  const svg = sheet(width, height);
+  container.appendChild(svg);
 
   // Milliseconds are counted from the pad appearing, so the ink carries the rhythm it was drawn
   // with — part of what a recogniser reads a stroke by
   const started = performance.now();
-  const boxes: Box[] = [];
-  /** Every stroke in the order it was drawn, which is the order undo takes them back in */
-  const history: { box: Box; stroke: InkStroke; line: SVGPolylineElement }[] = [];
+  const strokes: InkStroke[] = [];
+  /** The line drawn for each stroke, so that undo can take the two away together */
+  const lines: SVGPolylineElement[] = [];
 
-  for (let index = 0; index < count; index++) {
-    const svg = ruledSquare(size);
-    svg.classList.add('ink-box');
-    container.appendChild(svg);
-    const box: Box = { svg, strokes: [] };
-    boxes.push(box);
+  svg.addEventListener('pointerdown', (event: PointerEvent) => {
+    event.preventDefault();
+    // The stroke carries on to wherever the finger goes, including off the strip: a stroke that
+    // overshoots is still the stroke that was drawn
+    svg.setPointerCapture(event.pointerId);
+    const stroke: InkStroke = { x: [], y: [], t: [] };
+    const line = document.createElementNS(SVG_NS, 'polyline');
+    line.classList.add('ink-stroke');
+    svg.appendChild(line);
+    strokes.push(stroke);
+    lines.push(line);
 
-    svg.addEventListener('pointerdown', (event: PointerEvent) => {
-      event.preventDefault();
-      // The stroke carries on to wherever the finger goes, including off the square: a stroke
-      // that overshoots is still the stroke that was drawn
-      svg.setPointerCapture(event.pointerId);
-      const stroke: InkStroke = { x: [], y: [], t: [] };
-      const line = document.createElementNS(SVG_NS, 'polyline');
-      line.classList.add('ink-stroke');
-      svg.appendChild(line);
-      box.strokes.push(stroke);
-      history.push({ box, stroke, line });
+    const addPoint = (at: PointerEvent) => {
+      const rect = svg.getBoundingClientRect();
+      stroke.x.push(Math.round(at.clientX - rect.left));
+      stroke.y.push(Math.round(at.clientY - rect.top));
+      stroke.t.push(Math.round(performance.now() - started));
+      line.setAttribute('points', stroke.x.map((x, point) => `${x},${stroke.y[point]}`).join(' '));
+    };
+    addPoint(event);
 
-      const addPoint = (at: PointerEvent) => {
-        const rect = svg.getBoundingClientRect();
-        stroke.x.push(Math.round(at.clientX - rect.left));
-        stroke.y.push(Math.round(at.clientY - rect.top));
-        stroke.t.push(Math.round(performance.now() - started));
-        line.setAttribute(
-          'points',
-          stroke.x.map((x, point) => `${x},${stroke.y[point]}`).join(' ')
-        );
-      };
-      addPoint(event);
-
-      const onMove = (at: PointerEvent) => {
-        at.preventDefault();
-        addPoint(at);
-      };
-      const onUp = () => {
-        svg.removeEventListener('pointermove', onMove);
-        svg.removeEventListener('pointerup', onUp);
-        svg.removeEventListener('pointercancel', onUp);
-      };
-      svg.addEventListener('pointermove', onMove);
-      svg.addEventListener('pointerup', onUp);
-      svg.addEventListener('pointercancel', onUp);
-    });
-  }
+    const onMove = (at: PointerEvent) => {
+      at.preventDefault();
+      addPoint(at);
+    };
+    const onUp = () => {
+      svg.removeEventListener('pointermove', onMove);
+      svg.removeEventListener('pointerup', onUp);
+      svg.removeEventListener('pointercancel', onUp);
+    };
+    svg.addEventListener('pointermove', onMove);
+    svg.addEventListener('pointerup', onUp);
+    svg.addEventListener('pointercancel', onUp);
+  });
 
   return {
-    boxes: () =>
-      boxes.map((box) => ({
-        width: size,
-        height: size,
-        // Copies, so a pad still being drawn on cannot change a reading already asked for
-        strokes: box.strokes.map((stroke) => ({
-          x: [...stroke.x],
-          y: [...stroke.y],
-          t: [...stroke.t],
-        })),
+    ink: () => ({
+      width,
+      height,
+      // Copies, so a pad still being written on cannot change a reading already asked for
+      strokes: strokes.map((stroke) => ({
+        x: [...stroke.x],
+        y: [...stroke.y],
+        t: [...stroke.t],
       })),
-    isEmpty: () => history.length === 0,
+    }),
+    isEmpty: () => strokes.length === 0,
     undo: () => {
-      const last = history.pop();
-      if (!last) {
-        return;
-      }
-      last.line.remove();
-      last.box.strokes.splice(last.box.strokes.indexOf(last.stroke), 1);
+      strokes.pop();
+      lines.pop()?.remove();
     },
     clear: () => {
-      for (const box of boxes) {
-        box.strokes.length = 0;
+      strokes.length = 0;
+      for (const line of lines) {
+        line.remove();
       }
-      for (const entry of history) {
-        entry.line.remove();
-      }
-      history.length = 0;
+      lines.length = 0;
     },
     destroy: () => {
       container.innerHTML = '';
-      boxes.length = 0;
-      history.length = 0;
+      strokes.length = 0;
+      lines.length = 0;
     },
   };
 }
