@@ -69,18 +69,20 @@ function colors() {
 
 /**
  * Asks for `hanzi` to be written on a blank pad. Each stroke is checked as it is drawn against the
- * one that should come next, so a stroke out of order is a miss just as a misshapen one is, and the
- * first miss ends the attempt: the character is missed already, and writing out the rest of it only
- * delays the answer it is going to get. `onUnavailable` is called instead of `onDone` if the
- * character has no stroke data to check against.
+ * one that should come next, so a stroke out of order is a miss just as a misshapen one is.
+ *
+ * The first wrong stroke wipes the pad and asks for the character again from the beginning: there
+ * is no credit in finishing a character that is already missed, and the way to learn its strokes is
+ * to write them. `onMistake` is called each time that happens and `onDone` once it is written in
+ * full, so between them they say how many attempts it took. `onUnavailable` is called instead if
+ * the character has no stroke data to check against.
  *
  * Returns a function that abandons the quiz, for when the question goes away before it is done.
  */
 export function startWritingQuiz(
   container: HTMLElement,
   hanzi: string,
-  onDone: (correct: boolean) => void,
-  onUnavailable: () => void
+  handlers: { onMistake: () => void; onDone: () => void; onUnavailable: () => void }
 ): () => void {
   const { svg, size } = createPad(container);
   let cancelled = false;
@@ -95,7 +97,7 @@ export function startWritingQuiz(
     charDataLoader: loadStrokes,
     onLoadCharDataError: () => {
       if (!cancelled) {
-        onUnavailable();
+        handlers.onUnavailable();
       }
     },
   });
@@ -104,19 +106,24 @@ export function startWritingQuiz(
     cancelled = true;
     writer.cancelQuiz();
   };
-  void writer.quiz({
-    onMistake: () => {
-      if (!cancelled) {
-        abandon();
-        onDone(false);
-      }
-    },
-    onComplete: () => {
-      if (!cancelled) {
-        onDone(true);
-      }
-    },
-  });
+  // Starting a quiz cancels the one running and clears the pad of both the strokes drawn and the
+  // ones got right, which is what makes asking again a matter of asking again
+  const ask = () => {
+    void writer.quiz({
+      onMistake: () => {
+        if (!cancelled) {
+          handlers.onMistake();
+          ask();
+        }
+      },
+      onComplete: () => {
+        if (!cancelled) {
+          handlers.onDone();
+        }
+      },
+    });
+  };
+  ask();
   return abandon;
 }
 

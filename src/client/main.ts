@@ -538,9 +538,11 @@ let roundNumber = 1;
  */
 let practiceAttempts: PracticeAttemptReport[] = [];
 /**
- * Handwriting does not move on until the character comes out right: a wrong stroke is a shape to
- * practise now, where the other modes are testing recall over a gap and are better served by
- * coming back to the word later in the round.
+ * Set when the character on screen is to be asked for again as soon as Next is pressed, rather
+ * than being put off to another round. That is what handwriting does with a skip: it shows the
+ * strokes, and then asks for them. A wrong stroke never gets this far, the pad having started the
+ * drawing over by itself; the other modes are testing recall over a gap, which a later round
+ * serves better than asking twice in a row.
  */
 let redrawCurrent = false;
 /** How many times each character has been missed before it was finally drawn */
@@ -1894,53 +1896,56 @@ function stopWriting() {
 /** Puts up a blank pad for `question`, which is marked once its last stroke is in */
 function startWriting(question: PracticeQuestion) {
   stopWriting();
-  // A character on a blank pad has not been missed yet. Clearing the flag here rather than only
-  // where Next consumes it covers Try again too, which puts the same character back on the pad
-  // without going through Next — and left the miss pending, to be served again after a clean draw
+  // A character on a blank pad is not waiting to be asked for again: it is being asked for now
   redrawCurrent = false;
   writingPad.classList.remove('hidden');
-  cancelWriting = startWritingQuiz(
-    writingPad,
-    question.word.hanzi,
-    (correct) => {
+  cancelWriting = startWritingQuiz(writingPad, question.word.hanzi, {
+    onMistake: () => recordWritingMistake(question),
+    onDone: () => {
       cancelWriting = null;
-      handleWritten(question, correct);
+      handleWritten(question);
     },
-    () => {
+    onUnavailable: () => {
       stopWriting();
       showTryAgain(`There are no strokes on record for ${question.word.hanzi} to check against.`);
-    }
-  );
+    },
+  });
 }
 
 /**
- * A character counts as written when every stroke went down right the first time — in order, in
- * the right direction and the right shape. The first one that does not ends the attempt, which is
- * why there is no count of mistakes to record: one is all it takes.
+ * Keeps a wrong stroke, which the pad has already answered by starting the character over.
+ *
+ * The answer stays off the screen: there is nothing to say about a character still being written,
+ * and the strokes are the exercise. What the miss costs is the score and the word's next sitting,
+ * which is why it is recorded here rather than counted up when the character finally lands.
  */
-function handleWritten(question: PracticeQuestion, correct: boolean) {
+function recordWritingMistake(question: PracticeQuestion) {
   const hanzi = question.word.hanzi;
-  recordPracticeAttempt(
-    hanzi,
-    correct ? hanzi : `${hanzi} (wrong stroke)`,
-    correct ? 'correct' : 'incorrect'
-  );
-  if (correct) {
-    // The round each word was got right in is how the session scores itself, so a character
-    // redrawn twice before it landed is recorded as though it had taken that many rounds —
-    // otherwise an immediate retry would pass as a first-time success
-    if (!results.has(hanzi)) {
-      results.set(hanzi, roundNumber + (misdrawn.get(hanzi) ?? 0));
-    }
-  } else {
-    misdrawn.set(hanzi, (misdrawn.get(hanzi) ?? 0) + 1);
-    redrawCurrent = true;
+  recordPracticeAttempt(hanzi, `${hanzi} (wrong stroke)`, 'incorrect');
+  misdrawn.set(hanzi, (misdrawn.get(hanzi) ?? 0) + 1);
+  // The tally in the progress line counts answers, and one has just been given
+  showPracticeProgress();
+  saveSession();
+}
+
+/**
+ * Takes a character written in full. A wrong stroke starts the drawing over, so getting here means
+ * every stroke of it went down right — in order, in the right direction and the right shape —
+ * however many attempts it took to get through them.
+ */
+function handleWritten(question: PracticeQuestion) {
+  const hanzi = question.word.hanzi;
+  const missed = misdrawn.get(hanzi) ?? 0;
+  recordPracticeAttempt(hanzi, hanzi, 'correct');
+  // The round each word was got right in is how the session scores itself, so a character that
+  // took three goes is recorded as though it had taken three rounds — otherwise the attempts the
+  // pad absorbed on its own would pass as a first-time success
+  if (!results.has(hanzi)) {
+    results.set(hanzi, roundNumber + missed);
   }
-  showFinalFeedback(
-    question,
-    correct ? 'correct' : 'incorrect',
-    correct ? undefined : '✗ Wrong stroke'
-  );
+  const label =
+    missed > 0 ? `✓ Written, after ${missed} mistake${missed === 1 ? '' : 's'}` : undefined;
+  showFinalFeedback(question, 'correct', label);
 }
 
 /** Starts the stroke order animation in a revealed answer, which only handwriting puts there */
