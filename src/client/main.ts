@@ -502,6 +502,14 @@ let roundNumber = 1;
  * once the whole round has been sent, so that is when the history can be written.
  */
 let practiceAttempts: PracticeAttemptReport[] = [];
+/**
+ * Handwriting does not move on until the character comes out right: a wrong stroke is a shape to
+ * practise now, where the other modes are testing recall over a gap and are better served by
+ * coming back to the word later in the round.
+ */
+let redrawCurrent = false;
+/** How many times each character has been missed before it was finally drawn */
+let misdrawn: Map<string, number> = new Map();
 let submitBlocked = false;
 let nextBlocked = false;
 let nextBlockedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -595,6 +603,8 @@ function saveSession() {
       incorrectThisRound,
       roundNumber,
       practiceAttempts,
+      redrawCurrent,
+      misdrawn: [...misdrawn.entries()],
     })
   );
   updateNavProgress();
@@ -620,6 +630,8 @@ function restoreSession(): boolean {
     incorrectThisRound = data.incorrectThisRound;
     roundNumber = data.roundNumber;
     practiceAttempts = data.practiceAttempts ?? [];
+    redrawCurrent = data.redrawCurrent ?? false;
+    misdrawn = new Map(data.misdrawn ?? []);
     showScreen(practiceScreen);
     showQuestion();
     return true;
@@ -1289,6 +1301,8 @@ async function handleStart(
     roundNumber = 1;
     newWords.clear();
     practiceAttempts = [];
+    redrawCurrent = false;
+    misdrawn.clear();
 
     closePreview();
     closeBrowse();
@@ -1872,11 +1886,16 @@ function handleWritten(question: PracticeQuestion, mistakes: number) {
     correct ? hanzi : `${hanzi} (${mistakes} missed)`,
     correct ? 'correct' : 'incorrect'
   );
-  if (correct && !results.has(hanzi)) {
-    results.set(hanzi, roundNumber);
-  }
-  if (!correct) {
-    incorrectThisRound.push(question);
+  if (correct) {
+    // The round each word was got right in is how the session scores itself, so a character
+    // redrawn twice before it landed is recorded as though it had taken that many rounds —
+    // otherwise an immediate retry would pass as a first-time success
+    if (!results.has(hanzi)) {
+      results.set(hanzi, roundNumber + (misdrawn.get(hanzi) ?? 0));
+    }
+  } else {
+    misdrawn.set(hanzi, (misdrawn.get(hanzi) ?? 0) + 1);
+    redrawCurrent = true;
   }
   showFinalFeedback(
     question,
@@ -2235,6 +2254,12 @@ function handleSkip() {
 
 // Handle next question
 function handleNext() {
+  if (redrawCurrent) {
+    redrawCurrent = false;
+    showQuestion();
+    saveSession();
+    return;
+  }
   currentIndex++;
 
   if (currentIndex >= questions.length) {
