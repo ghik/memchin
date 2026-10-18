@@ -1323,6 +1323,18 @@ body.dark .preview-queued {
   margin-bottom: 14px;
 }
 
+/*
+ * The answer carries on under the buttons, so the gap below them belongs to the panel that
+ * follows — and is the same at either width, where the row's own bottom margin is not.
+ */
+#practice-screen.handwriting .practice-actions {
+  margin-bottom: 0;
+}
+
+#practice-screen.handwriting #answer-details {
+  margin-top: 12px;
+}
+
 #practice-screen.handwriting .quit-actions {
   margin-top: 16px;
 }

@@ -92,6 +92,7 @@ const skipBtn = document.getElementById('skip-btn')!;
 const writingPad = document.getElementById('writing-pad')!;
 
 const practiceActions = document.getElementById('practice-actions')!;
+const answerDetails = document.getElementById('answer-details')!;
 
 /**
  * The answer stands where the question stood, rather than below it: one screen either way, and
@@ -101,6 +102,40 @@ const practiceActions = document.getElementById('practice-actions')!;
 function setAnswerRevealed(revealed: boolean): void {
   promptDiv.classList.toggle('hidden', revealed);
   practiceActions.classList.toggle('hidden', !revealed);
+  if (!revealed) {
+    showAnswerDetails('');
+  }
+}
+
+/** Handwriting answers with the strokes, so what else is known about the word can wait */
+function answerIsSplit(): boolean {
+  return currentMode === 'handwriting';
+}
+
+/**
+ * Puts the far half of a revealed answer below the buttons, or takes it down again.
+ *
+ * It is a panel in the same colours as the half above them, the buttons being the seam: the two
+ * read as one answer that Next happens to sit inside.
+ */
+function showAnswerDetails(rest: string): void {
+  if (rest === '' || !answerIsSplit()) {
+    answerDetails.innerHTML = '';
+    answerDetails.classList.add('hidden');
+    return;
+  }
+  answerDetails.innerHTML = `<div class="correct-answer">${rest}</div>`;
+  answerDetails.className = feedbackDiv.className;
+  answerDetails.classList.remove('hidden');
+}
+
+/** Reveals everything known about a question's word, under an optional headline */
+function revealAnswer(question: PracticeQuestion, label = ''): void {
+  const { head, rest } = formatAnswerParts(question);
+  const inlineRest = answerIsSplit() ? '' : rest;
+  feedbackDiv.innerHTML = `${label}<div class="correct-answer">${head}${inlineRest}</div>`;
+  showAnswerDetails(rest);
+  mountStrokeOrder();
 }
 
 const feedbackActions = document.getElementById('feedback-actions')!;
@@ -1757,7 +1792,9 @@ function refreshPracticeView(hanzi: string) {
   // If the answer is already revealed, it is showing the pre-edit word
   const revealed = feedbackDiv.querySelector('.correct-answer');
   if (revealed) {
-    revealed.innerHTML = formatFullAnswer(question);
+    const { head, rest } = formatAnswerParts(question);
+    revealed.innerHTML = `${head}${answerIsSplit() ? '' : rest}`;
+    showAnswerDetails(rest);
     mountStrokeOrder();
   }
 }
@@ -1824,8 +1861,7 @@ function showQuestion() {
     answerInput.disabled = true;
     feedbackDiv.classList.remove('hidden', 'correct', 'incorrect', 'synonym');
     feedbackDiv.classList.add('correct');
-    feedbackDiv.innerHTML = `<div class="correct-answer">${formatFullAnswer(question)}</div>`;
-    mountStrokeOrder();
+    revealAnswer(question);
     setFeedbackActions('');
     setAnswerRevealed(true);
     playAudio(question.word.hanzi);
@@ -1952,23 +1988,30 @@ function formatBreakdown(breakdown: CharacterInfo[]): string {
   return `<ul class="breakdown-tree">${formatTreeNodes(breakdown, true)}</ul>`;
 }
 
-// Format full answer for display
-function formatFullAnswer(question: PracticeQuestion): string {
+/**
+ * The revealed answer in two halves: the word, and everything else known about it.
+ *
+ * Handwriting puts its buttons between them, so that the stroke order it was answering with and
+ * Next are on the screen together — below the examples, the notes and the character breakdown,
+ * Next was off the bottom of a phone screen. The other modes run the halves together.
+ */
+function formatAnswerParts(question: PracticeQuestion): { head: string; rest: string } {
   const word = question.word;
   const hanzi = clickableHanzi(word.hanzi, 'answer-hanzi');
   const pinyin = `<span class="answer-pinyin">${word.pinyin}</span>`;
   const polishHtml = formatPolish(word.polish);
   const polishBlock = polishHtml ? `<div class="answer-polish">${polishHtml}</div>` : '';
 
-  // Everything known about the word, whichever side of it was the question: the question is no
-  // longer on the screen to be read off, so an answer that leaves half of it out leaves a gap
-  let result =
+  const head =
     `${hanzi} ${pinyin}` +
     (currentMode === 'handwriting'
       ? `<div class="stroke-order" data-hanzi="${word.hanzi}"></div>`
-      : '') +
-    `<div class="answer-english">${formatTranslationsWithInferred(word)}</div>` +
-    polishBlock;
+      : '');
+
+  // Everything known about the word, whichever side of it was the question: the question is no
+  // longer on the screen to be read off, so an answer that leaves half of it out leaves a gap
+  let result =
+    `<div class="answer-english">${formatTranslationsWithInferred(word)}</div>` + polishBlock;
 
   // Show categories
   if (hasCategoryTags(word)) {
@@ -1998,7 +2041,7 @@ function formatFullAnswer(question: PracticeQuestion): string {
     result += `<div class="containing-words"><span class="containing-label">Words with ${word.hanzi}:</span>${items}</div>`;
   }
 
-  return result;
+  return { head, rest: result };
 }
 
 // Show incorrect feedback with optional synonym button
@@ -2009,7 +2052,7 @@ function showIncorrectFeedback(question: PracticeQuestion, prefix?: string) {
     : '';
   const acceptBtn = `<button class="synonym-btn" id="accept-btn">Try again</button>`;
   const label = prefix ?? '✗ Incorrect';
-  feedbackDiv.innerHTML = `${label}<div class="correct-answer">${formatFullAnswer(question)}</div>`;
+  revealAnswer(question, label);
   setFeedbackActions(`${synonymBtn}${acceptBtn}`);
 
   document.getElementById('accept-btn')!.addEventListener('click', () => {
@@ -2134,15 +2177,14 @@ function showFinalFeedback(
 
   if (type === 'correct') {
     feedbackDiv.classList.add('correct');
-    feedbackDiv.innerHTML = `${label ?? '✓ Correct!'}<div class="correct-answer">${formatFullAnswer(question)}</div>`;
+    revealAnswer(question, label ?? '✓ Correct!');
   } else if (type === 'incorrect') {
     feedbackDiv.classList.add('incorrect');
     showIncorrectFeedback(question, label);
   } else {
     feedbackDiv.classList.add('incorrect');
-    feedbackDiv.innerHTML = `<div class="correct-answer">${formatFullAnswer(question)}</div>`;
+    revealAnswer(question);
   }
-  mountStrokeOrder();
 
   setAnswerRevealed(true);
   playAudio(question.word.hanzi);
