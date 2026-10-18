@@ -1894,6 +1894,10 @@ function stopWriting() {
 /** Puts up a blank pad for `question`, which is marked once its last stroke is in */
 function startWriting(question: PracticeQuestion) {
   stopWriting();
+  // A character on a blank pad has not been missed yet. Clearing the flag here rather than only
+  // where Next consumes it covers Try again too, which puts the same character back on the pad
+  // without going through Next — and left the miss pending, to be served again after a clean draw
+  redrawCurrent = false;
   writingPad.classList.remove('hidden');
   cancelWriting = startWritingQuiz(
     writingPad,
@@ -2289,8 +2293,16 @@ function recordPracticeAttempt(hanzi: string, answer: string, outcome: PracticeA
 // Handle "I don't know" button
 function handleSkip() {
   const question = questions[currentIndex];
-  recordPracticeAttempt(question.word.hanzi, '', 'skipped');
-  incorrectThisRound.push(question);
+  const hanzi = question.word.hanzi;
+  recordPracticeAttempt(hanzi, '', 'skipped');
+  if (currentMode === 'handwriting') {
+    // Not knowing a character is a reason to look at its strokes and write it, not a reason to
+    // put it off to another round, so a skip is counted and asked for again like a miss
+    misdrawn.set(hanzi, (misdrawn.get(hanzi) ?? 0) + 1);
+    redrawCurrent = true;
+  } else {
+    incorrectThisRound.push(question);
+  }
   showFinalFeedback(question, 'skip');
 }
 
