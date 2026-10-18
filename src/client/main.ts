@@ -2054,12 +2054,18 @@ function showIncorrectFeedback(question: PracticeQuestion, prefix?: string) {
   const synonymBtn = showSynonymBtn
     ? `<button class="synonym-btn" id="synonym-btn">Synonym</button>`
     : '';
-  const acceptBtn = `<button class="synonym-btn" id="accept-btn">Try again</button>`;
+  // Try again takes back a wrong answer, for a typo or an answer that was right in a way the
+  // check did not allow for. Handwriting has nothing to take back — Next already asks for the
+  // character again, and the strokes either went down right or they did not
+  const showAcceptBtn = currentMode !== 'handwriting';
+  const acceptBtn = showAcceptBtn
+    ? `<button class="synonym-btn" id="accept-btn">Try again</button>`
+    : '';
   const label = prefix ?? '✗ Incorrect';
   revealAnswer(question, label);
   setFeedbackActions(`${synonymBtn}${acceptBtn}`);
 
-  document.getElementById('accept-btn')!.addEventListener('click', () => {
+  document.getElementById('accept-btn')?.addEventListener('click', () => {
     incorrectThisRound = incorrectThisRound.filter((q) => q !== question);
     results.delete(question.word.hanzi);
     feedbackDiv.classList.remove('incorrect');
