@@ -5,6 +5,14 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 /** The largest the pad gets: past this a stroke is more arm than wrist */
 const MAX_PAD_SIZE = 180;
 
+/**
+ * How forgiving the stroke check is, as a multiple of Hanzi Writer's own thresholds: how far a
+ * stroke may start and end from where it belongs, how far its shape may wander from the model, and
+ * how short it may fall. The pad is a couple of inches across and a fingertip is wide, so at the
+ * default of 1 strokes that are plainly the right one come back as misses.
+ */
+const LENIENCY = 1.5;
+
 function cssColor(name: string): string {
   return getComputedStyle(document.body).getPropertyValue(name).trim();
 }
@@ -93,6 +101,7 @@ export function startWritingQuiz(
     showCharacter: false,
     showOutline: false,
     drawingWidth: Math.max(4, size / 30),
+    leniency: LENIENCY,
     ...colors(),
     charDataLoader: loadStrokes,
     onLoadCharDataError: () => {
