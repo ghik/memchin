@@ -8,10 +8,11 @@ const MAX_PAD_SIZE = 180;
 /**
  * How forgiving the stroke check is, as a multiple of Hanzi Writer's own thresholds: how far a
  * stroke may start and end from where it belongs, how far its shape may wander from the model, and
- * how short it may fall. The pad is a couple of inches across and a fingertip is wide, so at the
- * default of 1 strokes that are plainly the right one come back as misses.
+ * how short it may fall. The pad is a couple of inches across and a fingertip is wide, so the
+ * default of 1 fails strokes that are plainly the right one — but 1.5 passes strokes that are
+ * plainly not, and a check that accepts anything is not a check. Found between the two.
  */
-const LENIENCY = 1.5;
+const LENIENCY = 1.25;
 
 function cssColor(name: string): string {
   return getComputedStyle(document.body).getPropertyValue(name).trim();
