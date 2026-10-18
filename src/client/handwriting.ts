@@ -3,7 +3,7 @@ import HanziWriter from 'hanzi-writer';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** The largest the pad gets: past this a stroke is more arm than wrist */
-const MAX_PAD_SIZE = 360;
+const MAX_PAD_SIZE = 180;
 
 /** Strokes missed this many times in a row are shown, so a forgotten one does not end the quiz */
 const HINT_AFTER_MISSES = 3;

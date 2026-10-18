@@ -1310,12 +1310,27 @@ body.dark .preview-queued {
 #practice-screen.handwriting .answer-section {
   flex-direction: column;
   align-items: center;
+  margin-bottom: 12px;
+}
+
+/*
+ * The pad and its buttons have to fit a phone screen without scrolling, and the prompt's
+ * headline spacing is what used up the room: handwriting states a reading and a meaning, which
+ * need neither the 80px floor nor the 40px gap that a single large hanzi does.
+ */
+#practice-screen.handwriting .prompt {
+  min-height: 0;
+  margin-bottom: 14px;
+}
+
+#practice-screen.handwriting .quit-actions {
+  margin-top: 16px;
 }
 
 /* Strokes are drawn on it, so a pen or a finger must not scroll or zoom the page instead */
 .writing-pad {
   width: 100%;
-  max-width: 360px;
+  max-width: 180px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
