@@ -104,7 +104,10 @@ function createQuestion(word: Word, mode: PracticeMode, characterMode: boolean):
         bucket,
         containingWords,
       };
+    // The reading as well as the meaning, for the two that ask for the characters themselves:
+    // what is being tested is how the word is written, not which word is meant
     case 'handwriting':
+    case 'pinyin2hanzi':
       return {
         word: wordWithBreakdown,
         prompt: `${word.pinyin} — ${word.english.join(', ')}`,
@@ -211,6 +214,12 @@ router.post('/answer', (req, res) => {
         (isAmbiguousTranslation(word.english) || isHanziSynonym(answer, word.hanzi));
       break;
     }
+    case 'pinyin2hanzi': {
+      // No synonym to allow for: the reading is on the prompt, so there is no other word this
+      // could have been. Characters that merely mean the same are not what was asked for
+      correct = hanziMatches(answer, word.hanzi);
+      break;
+    }
     case 'english2pinyin': {
       const normalizedAnswer = normalizePinyin(answer);
       const normalizedExpected = normalizePinyin(word.pinyin);
@@ -246,7 +255,7 @@ router.post('/answer', (req, res) => {
   const response: AnswerResponse = {
     correct,
     correctAnswers:
-      mode === 'english2hanzi'
+      mode === 'english2hanzi' || mode === 'pinyin2hanzi'
         ? [word.hanzi]
         : mode === 'hanzi2pinyin' || mode === 'english2pinyin'
           ? [toNumberedPinyin(word.pinyin)]

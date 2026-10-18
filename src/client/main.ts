@@ -409,13 +409,15 @@ const ALL_MODES: PracticeMode[] = [
   'hanzi2pinyin',
   'english2pinyin',
   'handwriting',
+  'pinyin2hanzi',
   'english2hanzi',
 ];
 
 /**
  * Which mode and scope pairs the UI offers. Not every combination is worth practising: English →
- * Hanzi is not practised at all, English → Pinyin only over whole words, and handwriting only
- * over characters, since a word is written a character at a time anyway.
+ * Hanzi is not practised at all, English → Pinyin only over whole words, handwriting only over
+ * characters, since a character is drawn stroke by stroke and a word is drawn a character at a
+ * time, and Pinyin → Hanzi only over words, which is where spelling a word out has anything to it.
  *
  * A display rule, not a data one — the progress rows for the rest stay in the deck untouched, so
  * putting a pair back here brings its history back with it.
@@ -425,6 +427,7 @@ const PRACTISED_SCOPES: Record<PracticeMode, { words: boolean; characters: boole
   english2pinyin: { words: true, characters: false },
   english2hanzi: { words: false, characters: false },
   handwriting: { words: false, characters: true },
+  pinyin2hanzi: { words: true, characters: false },
 };
 
 function isPractised(mode: PracticeMode, characterMode: boolean): boolean {
@@ -716,6 +719,7 @@ const MODE_LABELS: Record<PracticeMode, string> = {
   english2hanzi: 'English → Hanzi',
   english2pinyin: 'English → Pinyin',
   handwriting: 'Handwriting',
+  pinyin2hanzi: 'Pinyin → Hanzi',
 };
 
 // Category selection state
@@ -1735,8 +1739,23 @@ function isEnglishPrompt(): boolean {
   return (
     currentMode === 'english2hanzi' ||
     currentMode === 'english2pinyin' ||
-    currentMode === 'handwriting'
+    currentMode === 'handwriting' ||
+    currentMode === 'pinyin2hanzi'
   );
+}
+
+/**
+ * Whether the prompt names the word by its reading as well as its meaning, which the modes that
+ * ask for the characters do: without it the question would be which word is meant, not how it is
+ * written, and two words that mean the same thing would both be right.
+ */
+function promptGivesReading(): boolean {
+  return currentMode === 'handwriting' || currentMode === 'pinyin2hanzi';
+}
+
+/** Whether the answer is the characters themselves, however they are entered */
+function answerIsHanzi(): boolean {
+  return currentMode === 'english2hanzi' || currentMode === 'pinyin2hanzi';
 }
 
 /** Renders the question prompt for `question`, without touching the answer input or feedback */
@@ -1744,10 +1763,9 @@ function renderPrompt(question: PracticeQuestion) {
   const word = question.word;
   // Show example hints alongside the question
   if (isEnglishPrompt()) {
-    // english->X mode: show english prompt, no clickable hanzi. Handwriting gives the reading
-    // too: what is asked for is the character's shape, not which character it is.
-    let promptHtml =
-      currentMode === 'handwriting' ? `<div class="prompt-pinyin">${word.pinyin}</div>` : '';
+    // english->X mode: show english prompt, no clickable hanzi. The writing modes give the
+    // reading too: what is asked for is the shape of the word, not which word it is.
+    let promptHtml = promptGivesReading() ? `<div class="prompt-pinyin">${word.pinyin}</div>` : '';
     promptHtml += formatPromptTranslations(word);
     const polishHtml = formatPolish(word.polish);
     if (polishHtml) {
@@ -1765,9 +1783,9 @@ function renderPrompt(question: PracticeQuestion) {
       promptHtml += `<div class="prompt-rank">rank #${rank}</div>`;
     }
 
-    // Not for handwriting, where the reading and meaning already name the character and the pad
-    // needs the room below them
-    if (word.examples.length > 0 && currentMode !== 'handwriting') {
+    // Not where the answer is the characters, which a sentence using the word would hand over,
+    // and not for handwriting, where the pad needs the room below the prompt
+    if (word.examples.length > 0 && !answerIsHanzi() && currentMode !== 'handwriting') {
       promptHtml += `<div class="example-hint">${formatExampleHints(word.examples)}</div>`;
     }
     promptDiv.innerHTML = promptHtml;
@@ -1841,12 +1859,14 @@ function showQuestion() {
   renderPrompt(question);
 
   answerInput.value = '';
-  answerInput.placeholder =
-    currentMode === 'english2hanzi'
-      ? 'Enter hanzi…'
-      : currentMode === 'english2pinyin' || currentMode === 'hanzi2pinyin'
-        ? 'Enter pinyin…'
-        : 'Enter English…';
+  answerInput.placeholder = answerIsHanzi()
+    ? 'Write the hanzi…'
+    : currentMode === 'english2pinyin' || currentMode === 'hanzi2pinyin'
+      ? 'Enter pinyin…'
+      : 'Enter English…';
+  // Says which language is being typed, so a phone offers its Chinese keyboard — and with it the
+  // handwriting pane — for an answer in characters without having to be switched over by hand
+  answerInput.lang = answerIsHanzi() ? 'zh-Hans' : 'en';
   pendingAudioData = null;
   speechAttemptCount = 0;
   answerInput.classList.remove('has-audio', 'recording', 'assessing', 'invalid');
@@ -2242,8 +2262,8 @@ async function handleSubmit() {
     return;
   }
 
-  // Validate hanzi input for hanzi-answer mode
-  if (currentMode === 'english2hanzi' && !/\p{Script=Han}/u.test(answer)) {
+  // Validate hanzi input for the hanzi-answer modes
+  if (answerIsHanzi() && !/\p{Script=Han}/u.test(answer)) {
     feedbackDiv.classList.remove('hidden', 'correct', 'incorrect', 'synonym');
     feedbackDiv.classList.add('incorrect');
     feedbackDiv.innerHTML = 'Answer must contain hanzi (Chinese characters).';
@@ -2603,7 +2623,7 @@ answerInput.addEventListener('input', (e) => {
     validationTimer = null;
     if (currentMode === 'hanzi2pinyin' || currentMode === 'english2pinyin') {
       answerInput.classList.toggle('invalid', !validatePinyin(val));
-    } else if (currentMode === 'english2hanzi') {
+    } else if (answerIsHanzi()) {
       answerInput.classList.toggle('invalid', !/\p{Script=Han}/u.test(val));
     } else {
       answerInput.classList.remove('invalid');
@@ -4767,6 +4787,7 @@ const MODE_SHORT: Record<string, string> = {
   english2pinyin: 'english→pinyin',
   english2hanzi: 'english→hanzi',
   handwriting: 'handwriting',
+  pinyin2hanzi: 'pinyin→hanzi',
 };
 
 function formatDue(nextEligible: string | null): string {

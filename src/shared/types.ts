@@ -47,14 +47,24 @@ export interface Word extends WordCore {
 /**
  * `handwriting` asks for a character drawn stroke by stroke from its pinyin and meaning. It is
  * marked in the browser, by the drawing itself, so the server never sees an answer to check.
+ *
+ * `pinyin2hanzi` asks the same of a whole word, but takes the answer as text — typed, or written
+ * on the phone's own handwriting keyboard, which is the device's business and not ours. What it
+ * checks is which characters the word is spelt with, not how they are formed.
  */
-export type PracticeMode = 'hanzi2pinyin' | 'english2hanzi' | 'english2pinyin' | 'handwriting';
+export type PracticeMode =
+  | 'hanzi2pinyin'
+  | 'english2hanzi'
+  | 'english2pinyin'
+  | 'handwriting'
+  | 'pinyin2hanzi';
 
 export const PRACTICE_MODES: PracticeMode[] = [
   'hanzi2pinyin',
   'english2hanzi',
   'english2pinyin',
   'handwriting',
+  'pinyin2hanzi',
 ];
 
 export interface Progress {
