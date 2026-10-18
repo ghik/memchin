@@ -38,12 +38,10 @@ function loadStrokes(
 }
 
 /**
- * An empty square ruled as a 米字格 — the cross and diagonals of a practice sheet — sized to the
- * container it is put in. Hanzi Writer draws into it on top of the ruling.
+ * An empty square of the given size, ruled as a 米字格 — the cross and diagonals of a practice
+ * sheet. Shared with the ink pad, which draws on it by hand where this one has Hanzi Writer do it.
  */
-function createPad(container: HTMLElement): { svg: SVGSVGElement; size: number } {
-  container.innerHTML = '';
-  const size = Math.min(container.clientWidth || MAX_PAD_SIZE, MAX_PAD_SIZE);
+export function ruledSquare(size: number): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('width', String(size));
   svg.setAttribute('height', String(size));
@@ -63,6 +61,14 @@ function createPad(container: HTMLElement): { svg: SVGSVGElement; size: number }
     line.setAttribute('y2', String(y2));
     svg.appendChild(line);
   }
+  return svg;
+}
+
+/** The pad Hanzi Writer draws into, sized to the container it is put in */
+function createPad(container: HTMLElement): { svg: SVGSVGElement; size: number } {
+  container.innerHTML = '';
+  const size = Math.min(container.clientWidth || MAX_PAD_SIZE, MAX_PAD_SIZE);
+  const svg = ruledSquare(size);
   container.appendChild(svg);
   return { svg, size };
 }

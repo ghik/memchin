@@ -5,6 +5,7 @@ import type {
   CompleteResponse,
   ForecastResponse,
   InferResponse,
+  InkBox,
   LookupResponse,
   MatchMode,
   PracticeAttemptReport,
@@ -12,6 +13,7 @@ import type {
   PracticeQuestion,
   PracticeResult,
   Progress,
+  RecognizeInkResponse,
   SearchResult,
   SentenceAttemptRequest,
   SentenceGradeResponse,
@@ -119,6 +121,11 @@ export function submitAnswer(
   answer: string
 ): Promise<AnswerResponse> {
   return apiPost('/practice/answer', { mode, hanzi, answer });
+}
+
+/** What the drawing in each box says, best guess first */
+export function recognizeInk(boxes: InkBox[]): Promise<RecognizeInkResponse> {
+  return apiPost('/practice/recognize', { boxes });
 }
 
 export function completePractice(

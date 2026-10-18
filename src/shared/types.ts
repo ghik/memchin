@@ -67,6 +67,29 @@ export const PRACTICE_MODES: PracticeMode[] = [
   'pinyin2hanzi',
 ];
 
+/** One stroke of a drawing: its points, as parallel arrays of x, y and milliseconds */
+export interface InkStroke {
+  x: number[];
+  y: number[];
+  t: number[];
+}
+
+/** What was drawn in one box, in that box's own pixel coordinates */
+export interface InkBox {
+  width: number;
+  height: number;
+  strokes: InkStroke[];
+}
+
+export interface RecognizeInkRequest {
+  boxes: InkBox[];
+}
+
+/** What each box says, best guess first; an empty list for a box with nothing drawn in it */
+export interface RecognizeInkResponse {
+  reads: string[][];
+}
+
 export interface Progress {
   id: number;
   hanzi: string;

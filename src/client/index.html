@@ -58,6 +58,12 @@
 
         <div class="answer-section">
           <div id="writing-pad" class="writing-pad hidden"></div>
+          <!-- A square per character, written on and then read as text; see ink.ts -->
+          <div id="ink-pad" class="ink-pad hidden"></div>
+          <div id="ink-actions" class="ink-actions hidden">
+            <button id="ink-undo-btn" class="edit-word-btn">Undo stroke</button>
+            <button id="ink-clear-btn" class="edit-word-btn">Clear</button>
+          </div>
           <input type="text" id="answer-input" placeholder="Your answer..." autocomplete="off">
           <div class="answer-buttons">
             <button id="submit-btn" class="primary-btn">Submit</button>

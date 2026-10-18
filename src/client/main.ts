@@ -20,6 +20,7 @@ import { takesExamples } from '../shared/labels.js';
 import { usesWord } from '../shared/sentence-match.js';
 import { fromStamp } from '../shared/time.js';
 import { showStrokeOrder, startWritingQuiz } from './handwriting.js';
+import { createInkPad, type InkPad } from './ink.js';
 import {
   toNumberedPinyin,
   validatePinyin,
@@ -55,6 +56,7 @@ import {
   pickNewWords,
   previewNewWords,
   queueWords,
+  recognizeInk,
   recordSentenceAttempt,
   regenerateAudio,
   regenerateExamples,
@@ -90,6 +92,10 @@ const feedbackDiv = document.getElementById('feedback')!;
 const nextBtn = document.getElementById('next-btn')!;
 const skipBtn = document.getElementById('skip-btn')!;
 const writingPad = document.getElementById('writing-pad')!;
+const inkPadDiv = document.getElementById('ink-pad')!;
+const inkActions = document.getElementById('ink-actions')!;
+const inkUndoBtn = document.getElementById('ink-undo-btn')!;
+const inkClearBtn = document.getElementById('ink-clear-btn')!;
 
 const practiceActions = document.getElementById('practice-actions')!;
 const answerDetails = document.getElementById('answer-details')!;
@@ -107,9 +113,9 @@ function setAnswerRevealed(revealed: boolean): void {
   }
 }
 
-/** Handwriting answers with the strokes, so what else is known about the word can wait */
+/** The modes answered by drawing have what else is known about the word wait below the buttons */
 function answerIsSplit(): boolean {
-  return currentMode === 'handwriting';
+  return currentMode === 'handwriting' || isInkMode();
 }
 
 /**
@@ -1758,6 +1764,11 @@ function answerIsHanzi(): boolean {
   return currentMode === 'english2hanzi' || currentMode === 'pinyin2hanzi';
 }
 
+/** Whether the answer is written on the ink pad and read back as text */
+function isInkMode(): boolean {
+  return currentMode === 'pinyin2hanzi';
+}
+
 /** Renders the question prompt for `question`, without touching the answer input or feedback */
 function renderPrompt(question: PracticeQuestion) {
   const word = question.word;
@@ -1871,7 +1882,9 @@ function showQuestion() {
   speechAttemptCount = 0;
   answerInput.classList.remove('has-audio', 'recording', 'assessing', 'invalid');
   practiceScreen.classList.toggle('handwriting', currentMode === 'handwriting');
+  practiceScreen.classList.toggle('inkwriting', isInkMode());
   stopWriting();
+  stopInk();
   if (validationTimer !== null) {
     clearTimeout(validationTimer);
     validationTimer = null;
@@ -1901,6 +1914,8 @@ function showQuestion() {
     skipBtn.classList.remove('hidden');
     if (currentMode === 'handwriting') {
       startWriting(question);
+    } else if (isInkMode()) {
+      startInk(question);
     }
   }
 }
@@ -1911,6 +1926,26 @@ function stopWriting() {
   cancelWriting?.();
   cancelWriting = null;
   writingPad.classList.add('hidden');
+}
+
+/** The squares being written on, if any */
+let inkPad: InkPad | null = null;
+
+/** Puts up a square per character of `question`'s word, to write in and have read back as text */
+function startInk(question: PracticeQuestion) {
+  stopInk();
+  // Shown before the squares are made, so they can be sized to the room they have
+  inkPadDiv.classList.remove('hidden');
+  inkActions.classList.remove('hidden');
+  inkPad = createInkPad(inkPadDiv, [...question.word.hanzi].length);
+}
+
+/** Takes the squares and their buttons down */
+function stopInk() {
+  inkPad?.destroy();
+  inkPad = null;
+  inkPadDiv.classList.add('hidden');
+  inkActions.classList.add('hidden');
 }
 
 /** Puts up a blank pad for `question`, which is marked once its last stroke is in */
@@ -2104,6 +2139,8 @@ function showIncorrectFeedback(question: PracticeQuestion, prefix?: string) {
     skipBtn.classList.remove('hidden');
     if (currentMode === 'handwriting') {
       startWriting(question);
+    } else if (isInkMode()) {
+      startInk(question);
     }
 
     submitBlocked = true;
@@ -2208,6 +2245,7 @@ function showFinalFeedback(
   feedbackDiv.classList.remove('hidden', 'correct', 'incorrect', 'synonym');
   setFeedbackActions('');
   stopWriting();
+  stopInk();
 
   if (type === 'correct') {
     feedbackDiv.classList.add('correct');
@@ -2238,9 +2276,49 @@ function showFinalFeedback(
   saveSession();
 }
 
+/**
+ * Puts a complaint about the answer where the feedback goes, without marking anything: the
+ * question stays open and the answer stays where it was typed or drawn, to be sent again.
+ */
+function complainAboutAnswer(message: string) {
+  feedbackDiv.classList.remove('hidden', 'correct', 'incorrect', 'synonym');
+  feedbackDiv.classList.add('incorrect');
+  feedbackDiv.innerHTML = message;
+}
+
+/**
+ * What is written on the ink pad, read as text, or nothing at all having said why.
+ *
+ * A reading that fails is not a wrong answer. The drawing is still on the pad, so the learner can
+ * simply press Submit again — which is also the remedy for a character read as the wrong one,
+ * since Try again is offered on every answer this mode marks.
+ */
+async function readDrawing(): Promise<string> {
+  if (!inkPad || inkPad.isEmpty()) {
+    complainAboutAnswer('Write the characters on the pad first.');
+    return '';
+  }
+  try {
+    submitBtn.disabled = true;
+    const { reads } = await recognizeInk(inkPad.boxes());
+    // The best guess for each square, in reading order. A square left empty reads as nothing and
+    // makes the answer short, which is an answer in itself
+    const answer = reads.map((candidates) => candidates[0] ?? '').join('');
+    if (answer === '') {
+      complainAboutAnswer('Could not make anything of that. Try writing it again.');
+    }
+    return answer;
+  } catch {
+    complainAboutAnswer('Could not read the handwriting — nothing came back. Try again.');
+    return '';
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
 // Handle answer submission
 async function handleSubmit() {
-  const answer = answerInput.value.trim();
+  const answer = isInkMode() ? await readDrawing() : answerInput.value.trim();
   if (!answer) return;
 
   const question = questions[currentIndex];
@@ -2255,18 +2333,14 @@ async function handleSubmit() {
     (currentMode === 'hanzi2pinyin' || currentMode === 'english2pinyin') &&
     !validatePinyin(answer)
   ) {
-    feedbackDiv.classList.remove('hidden', 'correct', 'incorrect', 'synonym');
-    feedbackDiv.classList.add('incorrect');
-    feedbackDiv.innerHTML = 'Not valid pinyin. Use tone marks (zhōng) or tone numbers (zhong1).';
+    complainAboutAnswer('Not valid pinyin. Use tone marks (zhōng) or tone numbers (zhong1).');
     markInvalid();
     return;
   }
 
   // Validate hanzi input for the hanzi-answer modes
   if (answerIsHanzi() && !/\p{Script=Han}/u.test(answer)) {
-    feedbackDiv.classList.remove('hidden', 'correct', 'incorrect', 'synonym');
-    feedbackDiv.classList.add('incorrect');
-    feedbackDiv.innerHTML = 'Answer must contain hanzi (Chinese characters).';
+    complainAboutAnswer('Answer must contain hanzi (Chinese characters).');
     markInvalid();
     return;
   }
@@ -2307,7 +2381,9 @@ async function handleSubmit() {
       incorrectThisRound.push(question);
     }
 
-    showFinalFeedback(question, response.correct ? 'correct' : 'incorrect');
+    // What the drawing was read as, so a misreading can be told from a wrong answer
+    const misread = isInkMode() && !response.correct ? `✗ Read as ${answer}` : undefined;
+    showFinalFeedback(question, response.correct ? 'correct' : 'incorrect', misread);
   } catch (error) {
     alert(error instanceof Error ? error.message : 'Failed to submit answer');
   } finally {
@@ -2503,6 +2579,8 @@ function editWordFromSearch(word: Word) {
 const quitBtn = document.getElementById('quit-btn')!;
 
 submitBtn.addEventListener('click', handleSubmit);
+inkUndoBtn.addEventListener('click', () => inkPad?.undo());
+inkClearBtn.addEventListener('click', () => inkPad?.clear());
 skipBtn.addEventListener('click', handleSkip);
 nextBtn.addEventListener('click', handleNext);
 restartBtn.addEventListener('click', handleRestart);

@@ -1307,10 +1307,49 @@ body.dark .preview-queued {
   display: none;
 }
 
-#practice-screen.handwriting .answer-section {
+/* The ink pad keeps Submit: the answer is in when the learner says it is, not at the last stroke */
+#practice-screen.inkwriting #answer-input {
+  display: none;
+}
+
+#practice-screen.handwriting .answer-section,
+#practice-screen.inkwriting .answer-section {
   flex-direction: column;
   align-items: center;
   margin-bottom: 12px;
+}
+
+/* The squares to write in, wrapping to another line for a word too long for one */
+.ink-pad {
+  /* Full width even while empty, so the squares can be sized to the room before they exist */
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Strokes are drawn on them, so a pen or a finger must not scroll or zoom the page instead */
+.ink-box {
+  touch-action: none;
+}
+
+.ink-stroke {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ink-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 /*
@@ -1318,7 +1357,8 @@ body.dark .preview-queued {
  * headline spacing is what used up the room: handwriting states a reading and a meaning, which
  * need neither the 80px floor nor the 40px gap that a single large hanzi does.
  */
-#practice-screen.handwriting .prompt {
+#practice-screen.handwriting .prompt,
+#practice-screen.inkwriting .prompt {
   min-height: 0;
   margin-bottom: 14px;
 }
@@ -1327,15 +1367,18 @@ body.dark .preview-queued {
  * The answer carries on under the buttons, so the gap below them belongs to the panel that
  * follows — and is the same at either width, where the row's own bottom margin is not.
  */
-#practice-screen.handwriting .practice-actions {
+#practice-screen.handwriting .practice-actions,
+#practice-screen.inkwriting .practice-actions {
   margin-bottom: 0;
 }
 
-#practice-screen.handwriting #answer-details {
+#practice-screen.handwriting #answer-details,
+#practice-screen.inkwriting #answer-details {
   margin-top: 12px;
 }
 
-#practice-screen.handwriting .quit-actions {
+#practice-screen.handwriting .quit-actions,
+#practice-screen.inkwriting .quit-actions {
   margin-top: 16px;
 }
 
