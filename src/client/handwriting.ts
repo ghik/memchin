@@ -80,9 +80,10 @@ function colors() {
  * Asks for `hanzi` to be written on a blank pad. Each stroke is checked as it is drawn against the
  * one that should come next, so a stroke out of order is a miss just as a misshapen one is.
  *
- * The first wrong stroke wipes the pad and asks for the character again from the beginning: there
- * is no credit in finishing a character that is already missed, and the way to learn its strokes is
- * to write them. `onMistake` is called each time that happens and `onDone` once it is written in
+ * A wrong stroke wipes the pad and asks for the character again from the beginning: there is no
+ * credit in finishing a character that is already missed, and the way to learn its strokes is to
+ * write them. The exception is the opening stroke, which is free — see onMistake below.
+ * `onMistake` is called each time the character is started over and `onDone` once it is written in
  * full, so between them they say how many attempts it took. `onUnavailable` is called instead if
  * the character has no stroke data to check against.
  *
@@ -120,11 +121,18 @@ export function startWritingQuiz(
   // ones got right, which is what makes asking again a matter of asking again
   const ask = () => {
     void writer.quiz({
-      onMistake: () => {
-        if (!cancelled) {
-          handlers.onMistake();
-          ask();
+      onMistake: ({ strokeNum }) => {
+        if (cancelled) {
+          return;
         }
+        // The first stroke goes down on an empty square with nothing to place it against, so a
+        // false start there is a slip of aim rather than a character not known. It is not kept
+        // and it does not start the character over — the quiz simply waits for that stroke again
+        if (strokeNum === 0) {
+          return;
+        }
+        handlers.onMistake();
+        ask();
       },
       onComplete: () => {
         if (!cancelled) {
