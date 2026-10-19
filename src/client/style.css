@@ -48,6 +48,8 @@
   --btn-browse-bg-hover: #d4edda;
   --btn-browse-color: #1a6b3a;
   --btn-browse-border: #a8d5b5;
+  /* 楷体, the brush form characters are written in: not a colour, but it belongs with them */
+  --font-handwritten: 'Kaiti SC', 'Kaiti TC', 'KaiTi', 'STKaiti', serif;
 }
 
 body.dark {
@@ -1422,7 +1424,7 @@ body.dark .preview-queued {
 }
 
 .hanzi-handwritten {
-  font-family: 'Kaiti SC', 'Kaiti TC', 'KaiTi', 'STKaiti', serif;
+  font-family: var(--font-handwritten);
   color: #2255bb;
 }
 
@@ -1614,6 +1616,15 @@ body.dark .answer-section input.invalid:focus {
 .feedback .correct-answer {
   margin-top: 10px;
   font-weight: 500;
+}
+
+/*
+ * The answer to a question answered by writing is shown in the brush form, which is the shape of
+ * the strokes the question was asking for. Its own colour, though: the blue on the prompt's copy
+ * is there to tell it from the printed form beside it, and here it stands alone.
+ */
+#practice-screen.inkwriting .answer-hanzi {
+  font-family: var(--font-handwritten);
 }
 
 /*
