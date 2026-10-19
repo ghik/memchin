@@ -557,6 +557,11 @@ export function upsertProgress(
   const characterModeUpdate = characterMode
     ? 'character_mode_only = progress.character_mode_only' // keep existing value
     : 'character_mode_only = 0'; // clear flag (learned normally)
+  // The flag is a fact about the hanzi, not about one row of it, so an insert has to look at the
+  // hanzi rather than only at the row it is replacing. A character mode gaining a row for a word
+  // already learned as a word would otherwise flag it on the spot, and the word would drop out of
+  // word practice — and out of the counts — on the strength of having been written once.
+  const charModeOnly = characterMode && !isLearnedAsAWord(hanzi) ? 1 : 0;
   db.run(
     `
         INSERT INTO progress (hanzi, mode, bucket, last_practiced, next_eligible, character_mode_only)
@@ -567,7 +572,7 @@ export function upsertProgress(
             next_eligible = excluded.next_eligible,
             ${characterModeUpdate}
     `,
-    [hanzi, mode, bucket, now, nextEligible, characterMode ? 1 : 0]
+    [hanzi, mode, bucket, now, nextEligible, charModeOnly]
   );
 }
 
@@ -730,8 +735,12 @@ function getWordFilters(
   }
 
   if (!characterMode) {
+    // A flagged row that was never learned says nothing about the word: it is a row that exists
+    // without any progress behind it, and leaving it out of word practice on that basis hid words
+    // learned to the top bucket elsewhere
     wordParts.push(
-      'AND NOT EXISTS (SELECT 1 FROM progress p_cm WHERE p_cm.hanzi = w.hanzi AND p_cm.character_mode_only = 1)'
+      'AND NOT EXISTS (SELECT 1 FROM progress p_cm WHERE p_cm.hanzi = w.hanzi' +
+        ' AND p_cm.character_mode_only = 1 AND p_cm.bucket IS NOT NULL)'
     );
   }
 
@@ -1055,6 +1064,11 @@ export function getDueCount(
  */
 const LEARNED_AS_A_WORD =
   'FROM progress WHERE bucket IS NOT NULL AND COALESCE(character_mode_only, 0) = 0';
+
+/** Whether some mode has this hanzi learned as a word in its own right */
+export function isLearnedAsAWord(hanzi: string): boolean {
+  return queryCount(`SELECT COUNT(*) as cnt ${LEARNED_AS_A_WORD} AND hanzi = ?`, [hanzi]) > 0;
+}
 
 export function getLearnedHanzi(): Set<string> {
   return new Set(
