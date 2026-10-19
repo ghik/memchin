@@ -1405,9 +1405,13 @@ body.dark .preview-queued {
   stroke-dasharray: 4 4;
 }
 
-/* The answer's own copy of the character, written out in order */
+/* The answer's own copy of the word, written out in order, a square per character */
 .stroke-order {
-  width: 160px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
   margin: 12px auto;
 }
 

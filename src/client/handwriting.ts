@@ -58,12 +58,10 @@ function loadStrokes(
 }
 
 /**
- * An empty square ruled as a 米字格 — the cross and diagonals of a practice sheet — sized to the
- * container it is put in. Hanzi Writer draws into it on top of the ruling.
+ * An empty square of the given size, ruled as a 米字格 — the cross and diagonals of a practice
+ * sheet. Hanzi Writer draws into it on top of the ruling.
  */
-function createPad(container: HTMLElement): { svg: SVGSVGElement; size: number } {
-  container.innerHTML = '';
-  const size = Math.min(container.clientWidth || MAX_PAD_SIZE, MAX_PAD_SIZE);
+function ruledSquare(size: number): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('width', String(size));
   svg.setAttribute('height', String(size));
@@ -83,6 +81,14 @@ function createPad(container: HTMLElement): { svg: SVGSVGElement; size: number }
     line.setAttribute('y2', String(y2));
     svg.appendChild(line);
   }
+  return svg;
+}
+
+/** The square the quiz is written on, sized to the container it is put in */
+function createPad(container: HTMLElement): { svg: SVGSVGElement; size: number } {
+  container.innerHTML = '';
+  const size = Math.min(container.clientWidth || MAX_PAD_SIZE, MAX_PAD_SIZE);
+  const svg = ruledSquare(size);
   container.appendChild(svg);
   return { svg, size };
 }
@@ -168,28 +174,56 @@ export function startWritingQuiz(
   return abandon;
 }
 
-/** The animation running now, stopped when the next one starts rather than left looping unseen */
-let looping: HanziWriter | null = null;
+/** The largest a square in a revealed answer gets, one character of a word being worth no more */
+const MAX_ANSWER_SIZE = 160;
 
-/** Writes `hanzi` out stroke by stroke, over and over, until the next one is shown */
-export function showStrokeOrder(container: HTMLElement, hanzi: string): void {
-  void looping?.pauseAnimation();
-  const { svg, size } = createPad(container);
-  const writer = HanziWriter.create(svg as any, hanzi, {
-    width: size,
-    height: size,
-    padding: size / 20,
-    showCharacter: false,
-    showOutline: true,
-    strokeAnimationSpeed: 1.5,
-    delayBetweenStrokes: 200,
-    delayBetweenLoops: 1500,
-    ...colors(),
-    charDataLoader: loadStrokes,
-    onLoadCharDataError: () => {
-      container.innerHTML = '';
-    },
-  });
-  looping = writer;
-  void writer.loopCharacterAnimation();
+/** Squares beyond this many go on another line rather than shrinking the whole row */
+const MAX_PER_ROW = 3;
+
+/** Has to match the gap the stylesheet puts between the squares, or the last one is cut off */
+const GAP = 8;
+
+/** The animations running now, stopped when the next lot starts rather than left looping unseen */
+let looping: HanziWriter[] = [];
+
+/**
+ * Writes `word` out stroke by stroke, over and over, until the next one is shown.
+ *
+ * A square per character, each writing itself: a word is drawn a character at a time, and a word
+ * of one character — which is all handwriting practice ever asks for — is the same thing once.
+ */
+export function showStrokeOrder(container: HTMLElement, word: string): void {
+  for (const writer of looping) {
+    void writer.pauseAnimation();
+  }
+  looping = [];
+  container.innerHTML = '';
+
+  const characters = [...word];
+  const perRow = Math.min(characters.length, MAX_PER_ROW);
+  const room = container.clientWidth || MAX_ANSWER_SIZE * perRow;
+  const size = Math.min(MAX_ANSWER_SIZE, Math.floor((room - GAP * (perRow - 1)) / perRow));
+
+  for (const character of characters) {
+    const svg = ruledSquare(size);
+    container.appendChild(svg);
+    const writer = HanziWriter.create(svg as any, character, {
+      width: size,
+      height: size,
+      padding: size / 20,
+      showCharacter: false,
+      showOutline: true,
+      strokeAnimationSpeed: 1.5,
+      delayBetweenStrokes: 200,
+      delayBetweenLoops: 1500,
+      ...colors(),
+      charDataLoader: loadStrokes,
+      // Only this character goes, so the rest of the word is still written out
+      onLoadCharDataError: () => {
+        svg.remove();
+      },
+    });
+    looping.push(writer);
+    void writer.loopCharacterAnimation();
+  }
 }

@@ -113,8 +113,12 @@ function setAnswerRevealed(revealed: boolean): void {
   }
 }
 
-/** The modes answered by drawing have what else is known about the word wait below the buttons */
-function answerIsSplit(): boolean {
+/**
+ * Whether the question was answered by writing the characters, which decides two things about the
+ * answer when it is revealed: it leads with the word written out stroke by stroke, and everything
+ * else known about the word waits below the buttons, so that the strokes and Next share a screen.
+ */
+function answerIsWritten(): boolean {
   return currentMode === 'handwriting' || isInkMode();
 }
 
@@ -125,7 +129,7 @@ function answerIsSplit(): boolean {
  * read as one answer that Next happens to sit inside.
  */
 function showAnswerDetails(rest: string): void {
-  if (rest === '' || !answerIsSplit()) {
+  if (rest === '' || !answerIsWritten()) {
     answerDetails.innerHTML = '';
     answerDetails.classList.add('hidden');
     return;
@@ -138,7 +142,7 @@ function showAnswerDetails(rest: string): void {
 /** Reveals everything known about a question's word, under an optional headline */
 function revealAnswer(question: PracticeQuestion, label = ''): void {
   const { head, rest } = formatAnswerParts(question);
-  const inlineRest = answerIsSplit() ? '' : rest;
+  const inlineRest = answerIsWritten() ? '' : rest;
   feedbackDiv.innerHTML = `${label}<div class="correct-answer">${head}${inlineRest}</div>`;
   showAnswerDetails(rest);
   mountStrokeOrder();
@@ -1824,7 +1828,7 @@ function refreshPracticeView(hanzi: string) {
   const revealed = feedbackDiv.querySelector('.correct-answer');
   if (revealed) {
     const { head, rest } = formatAnswerParts(question);
-    revealed.innerHTML = `${head}${answerIsSplit() ? '' : rest}`;
+    revealed.innerHTML = `${head}${answerIsWritten() ? '' : rest}`;
     showAnswerDetails(rest);
     mountStrokeOrder();
   }
@@ -2003,7 +2007,7 @@ function handleWritten(question: PracticeQuestion) {
   showFinalFeedback(question, 'correct', label);
 }
 
-/** Starts the stroke order animation in a revealed answer, which only handwriting puts there */
+/** Starts the stroke order animation in a revealed answer, which the writing modes put there */
 function mountStrokeOrder() {
   const target = feedbackDiv.querySelector<HTMLElement>('.stroke-order');
   if (target) {
@@ -2067,9 +2071,7 @@ function formatAnswerParts(question: PracticeQuestion): { head: string; rest: st
 
   const head =
     `${hanzi} ${pinyin}` +
-    (currentMode === 'handwriting'
-      ? `<div class="stroke-order" data-hanzi="${word.hanzi}"></div>`
-      : '');
+    (answerIsWritten() ? `<div class="stroke-order" data-hanzi="${word.hanzi}"></div>` : '');
 
   // Everything known about the word, whichever side of it was the question: the question is no
   // longer on the screen to be read off, so an answer that leaves half of it out leaves a gap
