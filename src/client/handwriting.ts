@@ -6,6 +6,14 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAX_PAD_SIZE = 180;
 
 /**
+ * The length a stroke has to reach to be taken for an attempt at one, in the character's own
+ * coordinate space, which is 1024 units across whatever the pad measures in pixels. At 5% of that
+ * it is about nine pixels of travel on the pad as it stands — more than a brush of the hand or a
+ * stray tap leaves behind, and well under the shortest stroke anyone writes, a dot.
+ */
+const MIN_STROKE_LENGTH = 50;
+
+/**
  * How forgiving the stroke check is, as a multiple of Hanzi Writer's own thresholds: how far a
  * stroke may start and end from where it belongs, how far its shape may wander from the model, and
  * how short it may fall. The pad is a couple of inches across and a fingertip is wide, so the
@@ -13,6 +21,18 @@ const MAX_PAD_SIZE = 180;
  * plainly not, and a check that accepts anything is not a check. Found between the two.
  */
 const LENIENCY = 1.25;
+
+/** How far the pen travelled, following the points rather than measuring end to end */
+function pathLength(points: { x: number; y: number }[]): number {
+  let length = 0;
+  for (let point = 1; point < points.length; point++) {
+    length += Math.hypot(
+      points[point].x - points[point - 1].x,
+      points[point].y - points[point - 1].y
+    );
+  }
+  return length;
+}
 
 function cssColor(name: string): string {
   return getComputedStyle(document.body).getPropertyValue(name).trim();
@@ -121,14 +141,17 @@ export function startWritingQuiz(
   // ones got right, which is what makes asking again a matter of asking again
   const ask = () => {
     void writer.quiz({
-      onMistake: ({ strokeNum }) => {
+      onMistake: ({ strokeNum, drawnPath }) => {
         if (cancelled) {
           return;
         }
+        // Two misses that are not held against the character. Neither is kept and neither starts
+        // it over: the mark simply goes and the quiz waits for that stroke again.
+        //
         // The first stroke goes down on an empty square with nothing to place it against, so a
-        // false start there is a slip of aim rather than a character not known. It is not kept
-        // and it does not start the character over — the quiz simply waits for that stroke again
-        if (strokeNum === 0) {
+        // false start there is a slip of aim rather than a character not known. And a mark too
+        // short to be a stroke was the hand resting on the screen, not an attempt at one.
+        if (strokeNum === 0 || pathLength(drawnPath.points) < MIN_STROKE_LENGTH) {
           return;
         }
         handlers.onMistake();
