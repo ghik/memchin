@@ -1841,7 +1841,7 @@ function refreshPracticeView(hanzi: string) {
  * Every answer counts, retries included: a word got wrong and then right is one of each, which
  * is what "how many of my responses" asks. A skip counts as a miss, since that is how the round
  * treats it. A synonym handed back counts as neither — the exercise asked for the answer again
- * rather than marking it.
+ * rather than marking it — and nor does an answer taken back by Try again.
  */
 function showPracticeProgress() {
   let right = 0;
@@ -2129,6 +2129,7 @@ function showIncorrectFeedback(question: PracticeQuestion, prefix?: string) {
   document.getElementById('accept-btn')?.addEventListener('click', () => {
     incorrectThisRound = incorrectThisRound.filter((q) => q !== question);
     results.delete(question.word.hanzi);
+    retractLastAttempt(question.word.hanzi);
     feedbackDiv.classList.remove('incorrect');
     feedbackDiv.classList.add('synonym');
     feedbackDiv.innerHTML = `Try again!`;
@@ -2176,6 +2177,8 @@ function showIncorrectFeedback(question: PracticeQuestion, prefix?: string) {
           await addHanziSynonym(question.word.hanzi, synonymHanzi);
           incorrectThisRound = incorrectThisRound.filter((q) => q !== question);
           results.delete(question.word.hanzi);
+          // The answer was a synonym all along, now that the deck knows it is one
+          retractLastAttempt(question.word.hanzi);
           feedbackDiv.classList.remove('incorrect');
           feedbackDiv.classList.add('synonym');
           feedbackDiv.innerHTML = `✓ Synonym saved. Try again!`;
@@ -2402,6 +2405,25 @@ async function handleSubmit() {
   } finally {
     submitBtn.disabled = false;
   }
+}
+
+/**
+ * Takes back the mark on the last answer recorded for `hanzi`, which is what Try again means: the
+ * answer was right, or near enough, and the word is not to be held to it. The round already
+ * forgets it — the word leaves the retry list and its result is dropped — and this is the same
+ * thing for the tally, which would otherwise go on showing a wrong answer nothing came of.
+ *
+ * The attempt itself stays in the history. It is still what was typed, and that a mark was taken
+ * back is worth more there than a gap would be.
+ */
+function retractLastAttempt(hanzi: string) {
+  for (let index = practiceAttempts.length - 1; index >= 0; index--) {
+    if (practiceAttempts[index].hanzi === hanzi) {
+      practiceAttempts[index] = { ...practiceAttempts[index], outcome: 'retracted' };
+      break;
+    }
+  }
+  showPracticeProgress();
 }
 
 function recordPracticeAttempt(hanzi: string, answer: string, outcome: PracticeAttemptOutcome) {

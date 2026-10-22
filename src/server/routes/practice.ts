@@ -347,6 +347,7 @@ const PRACTICE_ATTEMPT_OUTCOMES: PracticeAttemptOutcome[] = [
   'incorrect',
   'synonym',
   'skipped',
+  'retracted',
 ];
 
 router.post('/complete', (req, res) => {

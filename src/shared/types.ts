@@ -146,8 +146,10 @@ export interface AnswerResponse {
 /**
  * How one answer in a practice round ended. `synonym` is an answer that was right about
  * something else — right meaning, wrong word — and was handed back rather than marked.
+ * `retracted` is a mark taken back by Try again: the answer is kept, since it is still what was
+ * typed, but it counts for nothing, the exercise having had no business marking it.
  */
-export type PracticeAttemptOutcome = 'correct' | 'incorrect' | 'synonym' | 'skipped';
+export type PracticeAttemptOutcome = 'correct' | 'incorrect' | 'synonym' | 'skipped' | 'retracted';
 
 /** One answer, as the client reports it when the round it belongs to is finished */
 export interface PracticeAttemptReport {
