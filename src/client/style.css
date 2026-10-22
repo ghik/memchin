@@ -1340,7 +1340,12 @@ body.dark .preview-queued {
 .ink-stroke {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 6;
+  /*
+   * Thinner than the brush on the stroke-order pad, where one character fills a square of its
+   * own: here a whole word shares the strip, so a character is drawn smaller and a wide stroke
+   * closes up its gaps — which is also what the recogniser reads it by.
+   */
+  stroke-width: 4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
