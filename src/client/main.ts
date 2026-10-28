@@ -19,7 +19,7 @@ import type { Example, Stats } from '../shared/types.js';
 import { takesExamples } from '../shared/labels.js';
 import { usesWord } from '../shared/sentence-match.js';
 import { fromStamp } from '../shared/time.js';
-import { showStrokeOrder, startWritingQuiz } from './handwriting.js';
+import { showStrokeOrder, startWritingQuiz, type WritingQuiz } from './handwriting.js';
 import { createInkPad, type InkPad } from './ink.js';
 import {
   toNumberedPinyin,
@@ -1924,11 +1924,13 @@ function showQuestion() {
   }
 }
 
+/** The character being written, if there is one */
+let writingQuiz: WritingQuiz | null = null;
+
 /** Abandons the character being written, if there is one, and takes the pad down */
-let cancelWriting: (() => void) | null = null;
 function stopWriting() {
-  cancelWriting?.();
-  cancelWriting = null;
+  writingQuiz?.abandon();
+  writingQuiz = null;
   writingPad.classList.add('hidden');
 }
 
@@ -1958,10 +1960,10 @@ function startWriting(question: PracticeQuestion) {
   // A character on a blank pad is not waiting to be asked for again: it is being asked for now
   redrawCurrent = false;
   writingPad.classList.remove('hidden');
-  cancelWriting = startWritingQuiz(writingPad, question.word.hanzi, {
+  writingQuiz = startWritingQuiz(writingPad, question.word.hanzi, {
     onMistake: () => recordWritingMistake(question),
     onDone: () => {
-      cancelWriting = null;
+      writingQuiz = null;
       handleWritten(question);
     },
     onUnavailable: () => {
@@ -1977,6 +1979,9 @@ function startWriting(question: PracticeQuestion) {
  * The answer stays off the screen: there is nothing to say about a character still being written,
  * and the strokes are the exercise. What the miss costs is the score and the word's next sitting,
  * which is why it is recorded here rather than counted up when the character finally lands.
+ *
+ * It also offers to take the whole thing back, for a slip of the finger on the ninth stroke of
+ * twelve, where starting over is a tax on the eight that were right.
  */
 function recordWritingMistake(question: PracticeQuestion) {
   const hanzi = question.word.hanzi;
@@ -1984,6 +1989,14 @@ function recordWritingMistake(question: PracticeQuestion) {
   misdrawn.set(hanzi, (misdrawn.get(hanzi) ?? 0) + 1);
   // The tally in the progress line counts answers, and one has just been given
   showPracticeProgress();
+  setFeedbackActions(`<button class="synonym-btn" id="redraw-btn">Try again</button>`);
+  document.getElementById('redraw-btn')!.addEventListener('click', () => {
+    setFeedbackActions('');
+    retractLastAttempt(hanzi);
+    misdrawn.set(hanzi, Math.max(0, (misdrawn.get(hanzi) ?? 0) - 1));
+    writingQuiz?.resume();
+    saveSession();
+  });
   saveSession();
 }
 

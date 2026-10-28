@@ -102,6 +102,17 @@ function colors() {
   };
 }
 
+export interface WritingQuiz {
+  /** Takes the quiz down, for when the question goes away before it is done */
+  abandon(): void;
+  /**
+   * Puts the character back at the stroke the last mistake was made on, the strokes before it
+   * standing as they were drawn. For a slip the learner wants taken back rather than paid for:
+   * what it undoes is the mistake, not the work that led up to it.
+   */
+  resume(): void;
+}
+
 /**
  * Asks for `hanzi` to be written on a blank pad. Each stroke is checked as it is drawn against the
  * one that should come next, so a stroke out of order is a miss just as a misshapen one is.
@@ -112,14 +123,12 @@ function colors() {
  * `onMistake` is called each time the character is started over and `onDone` once it is written in
  * full, so between them they say how many attempts it took. `onUnavailable` is called instead if
  * the character has no stroke data to check against.
- *
- * Returns a function that abandons the quiz, for when the question goes away before it is done.
  */
 export function startWritingQuiz(
   container: HTMLElement,
   hanzi: string,
   handlers: { onMistake: () => void; onDone: () => void; onUnavailable: () => void }
-): () => void {
+): WritingQuiz {
   const { svg, size } = createPad(container);
   let cancelled = false;
   const writer = HanziWriter.create(svg as any, hanzi, {
@@ -143,10 +152,14 @@ export function startWritingQuiz(
     cancelled = true;
     writer.cancelQuiz();
   };
-  // Starting a quiz cancels the one running and clears the pad of both the strokes drawn and the
-  // ones got right, which is what makes asking again a matter of asking again
-  const ask = () => {
+  /** Where a resume picks up: the stroke the last mistake was made on */
+  let mistakeAt = 0;
+  // Starting a quiz cancels the one running and clears the pad of the strokes drawn, which is what
+  // makes asking again a matter of asking again. The strokes up to `from` are shown rather than
+  // asked for, so the character can be taken up again part-written.
+  const ask = (from: number) => {
     void writer.quiz({
+      quizStartStrokeNum: from,
       onMistake: ({ strokeNum, drawnPath }) => {
         if (cancelled) {
           return;
@@ -160,8 +173,9 @@ export function startWritingQuiz(
         if (strokeNum === 0 || pathLength(drawnPath.points) < MIN_STROKE_LENGTH) {
           return;
         }
+        mistakeAt = strokeNum;
         handlers.onMistake();
-        ask();
+        ask(0);
       },
       onComplete: () => {
         if (!cancelled) {
@@ -170,8 +184,8 @@ export function startWritingQuiz(
       },
     });
   };
-  ask();
-  return abandon;
+  ask(0);
+  return { abandon, resume: () => ask(mistakeAt) };
 }
 
 /** The largest a square in a revealed answer gets, one character of a word being worth no more */

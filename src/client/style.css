@@ -1372,6 +1372,13 @@ body.dark .preview-queued {
  * The answer carries on under the buttons, so the gap below them belongs to the panel that
  * follows — and is the same at either width, where the row's own bottom margin is not.
  */
+/* Try again, offered under the pad when a stroke goes wrong, sits with the pad over it */
+#practice-screen.handwriting .feedback-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
 #practice-screen.handwriting .practice-actions,
 #practice-screen.inkwriting .practice-actions {
   margin-bottom: 0;
