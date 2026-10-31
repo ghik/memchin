@@ -35,11 +35,30 @@ export const FINALS = [
   `${A}`, `${E}`, `${I}`, `${O}`, `${U}`, `${V}`,
 ].join('|');
 
+/**
+ * The finals that can carry a syllable with no initial in front of them. The rest are only ever
+ * written after one: there is no syllable "ui" — that sound standing alone is spelt "wei" — and
+ * none of "i", "u", "ia", "ie", "iu", "in", "ing", "ue", "un", "uan" either, which appear as yi,
+ * wu, ya, ye, you, yin, ying, yue, wen, wan. Taking any final for a syllable is what let
+ * "zhengui" come apart as "zheng" + "ui".
+ *
+ * Longest first, as with FINALS, so the alternation does not stop at a prefix of the right one.
+ */
+// prettier-ignore
+export const STANDALONE_FINALS = [
+  `${A}ng`, `${A}${I}`, `${A}${O}`, `${A}n`, `${A}`,
+  `${E}${I}`, `${E}n`, `${E}r`, `${E}`,
+  `${O}${U}`, `${O}`,
+].join('|');
+
 // Initial consonants (zh, ch, sh must come before z, c, s)
 export const INITIALS = '(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])';
 
 // Complete syllable pattern (match at start of string)
-export const SYLLABLE_PATTERN = new RegExp(`^(${INITIALS}?(?:${FINALS}))`, 'i');
+export const SYLLABLE_PATTERN = new RegExp(
+  `^(${INITIALS}(?:${FINALS})|(?:${STANDALONE_FINALS}))`,
+  'i'
+);
 
 /**
  * Strip tone marks from pinyin, returning plain lowercase letters
@@ -99,37 +118,28 @@ export function parsePinyinToken(t: string): PinyinToken {
  * e.g. "xiangxin4" -> [{base:'xiang',tone:null}, {base:'xin',tone:4}]
  */
 export function splitPinyinQuery(input: string): PinyinToken[] {
-  const tokens = input.split(/[\s']+/);
   const result: PinyinToken[] = [];
-  for (const token of tokens) {
+  for (const token of input.split(/[\s']+/)) {
     let remaining = token.toLowerCase();
     while (remaining.length > 0) {
-      const match = remaining.match(SYLLABLE_PATTERN);
-      if (match && match[1]) {
-        let len = match[1].length;
-        const afterSyllable = remaining.slice(len);
-        let tone: number | null = null;
-        const toneMatch = afterSyllable.match(/^([1-5])/);
-        if (toneMatch) {
-          tone = parseInt(toneMatch[1], 10);
-        }
-        const syllable = remaining.slice(0, len);
-        const parsed = parsePinyinToken(syllable);
-        if (tone !== null) {
-          parsed.tone = tone;
-          len += 1;
-        }
-        result.push(parsed);
-        remaining = remaining.slice(len);
-      } else {
+      const len = firstSyllableLength(remaining);
+      if (len === 0) {
+        // Somebody is typing: drop the character that is not pinyin and look again
         remaining = remaining.slice(1);
+        continue;
       }
+      result.push(parsePinyinToken(remaining.slice(0, len)));
+      remaining = remaining.slice(len);
     }
   }
   return result;
 }
 
-export function pinyinCandidateIndices(syllableCount: number, tokenCount: number, mode: MatchMode): number[] {
+export function pinyinCandidateIndices(
+  syllableCount: number,
+  tokenCount: number,
+  mode: MatchMode
+): number[] {
   if (tokenCount > syllableCount) {
     return [];
   }
@@ -160,6 +170,93 @@ export function syllableMatchesToken(stored: string, tok: PinyinToken): boolean 
 
 const VOWEL_PATTERN = new RegExp(`^(?:${FINALS})`, 'i');
 
+/** The tone digit numbered pinyin writes after a syllable */
+const TONE_DIGIT = /^[1-5]/;
+
+/**
+ * Whether `rest` is something a run of pinyin can carry on with: nothing at all, or a syllable.
+ *
+ * A tone digit at the front of it does not count, belonging as it does to the syllable just taken
+ * — which is why "gui4" is not cut down to "g" in search of a reading for the "4".
+ */
+function canFollowSyllable(rest: string): boolean {
+  const next = rest.replace(TONE_DIGIT, '');
+  return next === '' || SYLLABLE_PATTERN.test(next);
+}
+
+/**
+ * How much of `run` its first syllable takes, tone digit included, or 0 if it does not start with
+ * one.
+ *
+ * The longest syllable the pattern will match, then backed off while what follows could not start
+ * a syllable of its own: that is what tells "zhen gui" from "zheng ui" and "fàn guǎn" from
+ * "fàng uǎn". Shared by everything that walks a run of pinyin, since each of them was deciding it
+ * for itself and they did not agree.
+ */
+export function firstSyllableLength(run: string): number {
+  const match = run.match(SYLLABLE_PATTERN);
+  if (!match?.[1]) {
+    return 0;
+  }
+  let len = match[1].length;
+  // If syllable ends in 'n' (not 'ng') and next char starts a vowel,
+  // the 'n' belongs to the next syllable as an initial
+  if (
+    len > 1 &&
+    run[len - 1]?.toLowerCase() === 'n' &&
+    run[len]?.toLowerCase() !== 'g' &&
+    VOWEL_PATTERN.test(run.slice(len))
+  ) {
+    len--;
+  }
+  // If syllable ends in 'ng' and what follows starts with a vowel,
+  // check if 'g' should be the initial of the next syllable instead
+  // e.g. "fànguǎn" → "fàn guǎn" not "fàng uǎn"
+  if (
+    len > 2 &&
+    run[len - 2]?.toLowerCase() === 'n' &&
+    run[len - 1]?.toLowerCase() === 'g' &&
+    run.length > len &&
+    VOWEL_PATTERN.test(run.slice(len)) &&
+    canFollowSyllable(run.slice(len - 1))
+  ) {
+    len--;
+  }
+  // If syllable ends in 'r' (er final) and next char starts a vowel,
+  // the 'r' belongs to the next syllable as an initial
+  if (len > 1 && run[len - 1]?.toLowerCase() === 'r' && VOWEL_PATTERN.test(run.slice(len))) {
+    len--;
+  }
+  const greedy = len;
+  // General backtrack: if what is left can't start a valid syllable
+  // (e.g. lone consonant), the greedy match took too much.
+  // Exception: if the only thing left is an erhua 'r' (optionally preceded by a
+  // tone digit) and no shorter match would leave a single clean syllable as the
+  // entire remainder, treat 'r' as an erhua suffix and stop backtracking.
+  while (len > 1 && run.length > len && !canFollowSyllable(run.slice(len))) {
+    if (/^[1-5]?r$/i.test(run.slice(len))) {
+      // Only stop if no backtrack position yields a complete single syllable
+      const hasCleanBacktrack = Array.from({ length: len - 1 }, (_, i) => i + 1).some((l) => {
+        const after = run.slice(l);
+        const m = after.match(SYLLABLE_PATTERN);
+        return m && m[1].length === after.length;
+      });
+      if (!hasCleanBacktrack) {
+        break;
+      }
+    }
+    len--;
+  }
+  // Backed off all the way without finding a parse: then nothing shorter was any better than the
+  // greedy match, and a lone first letter is worse. "dì-yī" keeps its "dì" rather than shedding
+  // it over a hyphen it cannot read.
+  if (len === 1 && !canFollowSyllable(run.slice(1))) {
+    len = greedy;
+  }
+  // The tone digit goes with the syllable it follows
+  return len + (TONE_DIGIT.test(run.slice(len)) ? 1 : 0);
+}
+
 /**
  * Split pinyin string into separate syllables
  * e.g. "zhīdào" -> "zhī dào"
@@ -173,71 +270,12 @@ export function splitPinyin(pinyin: string): string {
 
   const syllables: string[] = [];
   let remaining = pinyin;
-
   while (remaining.length > 0) {
-    const match = remaining.match(SYLLABLE_PATTERN);
-    if (match && match[1]) {
-      let len = match[1].length;
-      // If syllable ends in 'n' (not 'ng') and next char starts a vowel,
-      // the 'n' belongs to the next syllable as an initial
-      if (
-        len > 1 &&
-        remaining[len - 1]?.toLowerCase() === 'n' &&
-        remaining[len]?.toLowerCase() !== 'g' &&
-        VOWEL_PATTERN.test(remaining.slice(len))
-      ) {
-        len--;
-      }
-      // If syllable ends in 'ng' and remaining starts with a vowel,
-      // check if 'g' should be the initial of the next syllable instead
-      // e.g. "fànguǎn" → "fàn guǎn" not "fàng uǎn"
-      if (
-        len > 2 &&
-        remaining[len - 2]?.toLowerCase() === 'n' &&
-        remaining[len - 1]?.toLowerCase() === 'g' &&
-        remaining.length > len &&
-        VOWEL_PATTERN.test(remaining.slice(len)) &&
-        SYLLABLE_PATTERN.test(remaining.slice(len - 1))
-      ) {
-        len--;
-      }
-      // If syllable ends in 'r' (er final) and next char starts a vowel,
-      // the 'r' belongs to the next syllable as an initial
-      if (
-        len > 1 &&
-        remaining[len - 1]?.toLowerCase() === 'r' &&
-        VOWEL_PATTERN.test(remaining.slice(len))
-      ) {
-        len--;
-      }
-      // General backtrack: if remaining can't start a valid syllable
-      // (e.g. lone consonant), the greedy match took too much.
-      // Exception: if the only thing left is an erhua 'r' (optionally preceded by a
-      // tone digit) and no shorter match would leave a single clean syllable as the
-      // entire remainder, treat 'r' as an erhua suffix and stop backtracking.
-      while (len > 1 && remaining.length > len && !SYLLABLE_PATTERN.test(remaining.slice(len))) {
-        if (/^[1-5]?r$/i.test(remaining.slice(len))) {
-          // Only stop if no backtrack position yields a complete single syllable
-          const hasCleanBacktrack = Array.from({ length: len - 1 }, (_, i) => i + 1).some((l) => {
-            const after = remaining.slice(l);
-            const m = after.match(SYLLABLE_PATTERN);
-            return m && m[1].length === after.length;
-          });
-          if (!hasCleanBacktrack) {
-            break;
-          }
-        }
-        len--;
-      }
-      syllables.push(remaining.slice(0, len));
-      remaining = remaining.slice(len);
-    } else {
-      // No match - take one character and continue
-      syllables.push(remaining[0]);
-      remaining = remaining.slice(1);
-    }
+    // No syllable there: take the one character and carry on, so nothing is silently dropped
+    const len = firstSyllableLength(remaining) || 1;
+    syllables.push(remaining.slice(0, len));
+    remaining = remaining.slice(len);
   }
-
   return syllables.join(' ');
 }
 
@@ -415,7 +453,9 @@ export function normalizePinyinInput(pinyin: string): string {
   }
   return pinyin
     .split(/\s+/)
-    .map((token) => numberedToToneMarked(token.replace(/([1-5])(?=[a-zA-Z])/g, '$1 ')).replace(/\s+/g, ''))
+    .map((token) =>
+      numberedToToneMarked(token.replace(/([1-5])(?=[a-zA-Z])/g, '$1 ')).replace(/\s+/g, '')
+    )
     .join(' ');
 }
 
@@ -428,24 +468,20 @@ export function validatePinyin(input: string): boolean {
   const normalized = input.replace(/['\s]+/g, ' ').trim();
   if (!normalized) return false;
 
-  const tokens = normalized.split(' ');
-  for (const token of tokens) {
+  for (const token of normalized.split(' ')) {
     let remaining = token;
     while (remaining.length > 0) {
-      const match = remaining.match(SYLLABLE_PATTERN);
-      if (!match || !match[1]) return false;
-      remaining = remaining.slice(match[1].length);
-      // Allow optional trailing tone number [1-4] after each syllable
-      const toneMatch = remaining.match(/^[1-4]/);
-      if (toneMatch) {
-        remaining = remaining.slice(1);
+      // Tone digit included, and the same backing off that the splitting does: a run is valid
+      // when it comes apart into syllables, which is not the same as every greedy bite being one
+      const len = firstSyllableLength(remaining);
+      if (len === 0) {
+        return false;
       }
-      // Allow erhua suffix "r" (e.g. hui4r, nar) when it's not the start of its own syllable
-      if (/^r/i.test(remaining)) {
-        const afterR = remaining.slice(1);
-        if (afterR.length === 0 || SYLLABLE_PATTERN.test(afterR)) {
-          remaining = afterR;
-        }
+      remaining = remaining.slice(len);
+      // Allow erhua suffix "r" (e.g. hui4r, nar), which is an r that could not be a syllable of
+      // its own: in "nèiróng" it is the initial of róng and nothing is to be taken off it
+      if (/^r/i.test(remaining) && firstSyllableLength(remaining) === 0) {
+        remaining = remaining.slice(1);
       }
     }
   }

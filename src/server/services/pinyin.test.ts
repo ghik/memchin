@@ -1,5 +1,20 @@
 import { describe, it, expect } from 'vitest';
-import { splitPinyin, toNumberedPinyin, normalizePinyin, normalizePinyinInput, pinyinMatches } from '../../shared/pinyin.js';
+import {
+  splitPinyin,
+  toNumberedPinyin,
+  normalizePinyin,
+  normalizePinyinInput,
+  pinyinMatches,
+  splitPinyinQuery,
+  validatePinyin,
+} from '../../shared/pinyin.js';
+
+/** What a query comes apart into, as syllables with their tone where one was given */
+function query(input: string): string {
+  return splitPinyinQuery(input)
+    .map((token) => token.base + (token.tone ?? ''))
+    .join(' ');
+}
 
 describe('toNumberedPinyin', () => {
   it('converts single syllable with tone 1', () => {
@@ -98,6 +113,61 @@ describe('splitPinyin', () => {
   it('keeps erhua r as suffix, not breaking the preceding syllable', () => {
     expect(splitPinyin('yīdiǎnr')).toBe('yī diǎn r');
     expect(splitPinyin('nàr')).toBe('nà r');
+  });
+
+  /**
+   * Only some finals can carry a syllable with no initial. "ui" is not one of them — that sound
+   * alone is written "wei" — so the split has to back off rather than leave one standing.
+   */
+  it('does not take a final that cannot stand alone for a syllable', () => {
+    expect(splitPinyin('zhēnguì')).toBe('zhēn guì');
+    expect(splitPinyin('zhengui')).toBe('zhen gui');
+    expect(splitPinyin('xīnguì')).toBe('xīn guì');
+    expect(splitPinyin('jìnguò')).toBe('jìn guò');
+  });
+
+  it('keeps a tone digit with the syllable it follows', () => {
+    expect(splitPinyin('zhen1gui4')).toBe('zhen1 gui4');
+    expect(splitPinyin('zhengui4')).toBe('zhen gui4');
+    expect(splitPinyin('ni3hao3')).toBe('ni3 hao3');
+  });
+
+  it('keeps a syllable it cannot read past, rather than shedding it', () => {
+    expect(splitPinyin('dì-yī')).toBe('dì - yī');
+  });
+});
+
+describe('splitPinyinQuery', () => {
+  it('splits where splitPinyin splits, a final that cannot stand alone included', () => {
+    expect(query('zhengui')).toBe('zhen gui');
+    expect(query('keneng')).toBe('ke neng');
+    expect(query('banguanshi')).toBe('ban guan shi');
+    expect(query('gèrén')).toBe('ge4 ren2');
+  });
+
+  it('reads tone digits, spaced or not', () => {
+    expect(query('zhen1gui4')).toBe('zhen1 gui4');
+    expect(query('xiangxin4')).toBe('xiang xin4');
+    expect(query('zhong1 guo2')).toBe('zhong1 guo2');
+  });
+});
+
+describe('validatePinyin', () => {
+  it('accepts what splits into syllables, run together or not', () => {
+    for (const input of ['zhengui', 'zhēnguì', 'zhen1gui4', 'fànguǎn', 'nèiróng', 'gèrén']) {
+      expect(validatePinyin(input), input).toBe(true);
+    }
+  });
+
+  it('accepts erhua, where the r could not be a syllable of its own', () => {
+    expect(validatePinyin('yi1dian3r')).toBe(true);
+    expect(validatePinyin('nàr')).toBe(true);
+  });
+
+  it('rejects what is not pinyin', () => {
+    for (const input of ['xyz', 'ui', 'zhq', '']) {
+      expect(validatePinyin(input), input).toBe(false);
+    }
   });
 });
 
