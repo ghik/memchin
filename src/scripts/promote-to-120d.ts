@@ -6,8 +6,8 @@
  * and could never go further: the schedule had nothing left to say about it. Those are the words
  * this promotes — the ones with a correct answer on record while they were already in the 60-day
  * bucket — and the date each one gets is the date it would have been given had the 120-day bucket
- * existed when that answer was given: 120 days from then, spread by the same quarter either way
- * that every other interval is spread, and kept out of the night.
+ * existed when that answer was given: 120 days from then, spread as every other interval is
+ * spread, and kept out of the night.
  *
  * The spread is not decoration. A session puts hundreds of words to bed on the same minute, and
  * dating them all strictly 120 days on brings them all back on the same minute too: the first run
@@ -21,7 +21,7 @@
  *   npm run promote-to-120d -- --respread    re-date what is already in the bucket, nothing moves
  */
 import { getDb, initDb, saveDb } from '../server/db.js';
-import { MAX_BUCKET, shiftOutOfTheNight } from '../server/services/srs.js';
+import { MAX_BUCKET, shiftOutOfTheNight, spreadDelay } from '../server/services/srs.js';
 import { fromStamp, toStamp } from '../shared/time.js';
 import { refuseWhileServerRunning } from './app-server.js';
 
@@ -29,9 +29,8 @@ import { refuseWhileServerRunning } from './app-server.js';
 const FROM_BUCKET = 9;
 const TO_BUCKET = 10;
 
-/** What the new bucket is worth, and the spread the schedule gives every interval */
+/** What the new bucket is worth. The spread around it is the schedule's own. */
 const DELAY_DAYS = 120;
-const SPREAD = 0.25;
 
 interface Row {
   hanzi: string;
@@ -76,7 +75,7 @@ function earned(bucket: number): Row[] {
 
 /** The date the schedule would have set, had this bucket existed when the answer was given */
 function dueAsIfPromoted(answeredAt: string): string {
-  const delay = DELAY_DAYS * (1 - SPREAD + Math.random() * 2 * SPREAD);
+  const delay = spreadDelay(DELAY_DAYS);
   const due = new Date(fromStamp(answeredAt).getTime() + delay * 24 * 60 * 60 * 1000);
   return toStamp(shiftOutOfTheNight(due));
 }

@@ -19,6 +19,15 @@ const BUCKET_DELAYS_MINUTES = [
 
 export const MAX_BUCKET = BUCKET_DELAYS_MINUTES.length - 1;
 
+/**
+ * How far either side of its interval a review may land, as a fraction of it.
+ *
+ * A session puts a whole round of words to bed at once, and without the spread they all come back
+ * at once too, however far ahead that is. At half the interval the days either side of a heavy
+ * session are reached as readily as the day itself, which is what keeps a forecast flat.
+ */
+export const REVIEW_SPREAD = 0.5;
+
 /** Nothing should come due between these hours, local time */
 const NIGHT_START_HOUR = 0;
 const NIGHT_END_HOUR = 4;
@@ -53,9 +62,12 @@ export function shiftOutOfTheNight(date: Date): Date {
 
 export function calculateNextEligible(bucket: number): string {
   const delayMinutes = BUCKET_DELAYS_MINUTES[Math.min(bucket, MAX_BUCKET)];
-  // Add ±25% jitter so words from the same session don't all become due at the same time
-  const jitter = delayMinutes * (0.75 + Math.random() * 0.5);
-  return toStamp(shiftOutOfTheNight(new Date(Date.now() + jitter * 60 * 1000)));
+  return toStamp(shiftOutOfTheNight(new Date(Date.now() + spreadDelay(delayMinutes) * 60 * 1000)));
+}
+
+/** `delay` with the spread applied, so two words retired together are not asked together */
+export function spreadDelay(delay: number): number {
+  return delay * (1 - REVIEW_SPREAD + Math.random() * 2 * REVIEW_SPREAD);
 }
 
 export function updateProgress(
