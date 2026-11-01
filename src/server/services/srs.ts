@@ -14,6 +14,7 @@ const BUCKET_DELAYS_MINUTES = [
   14 * 24 * 60, // 14 days
   30 * 24 * 60, // 30 days
   60 * 24 * 60, // 60 days
+  120 * 24 * 60, // 120 days
 ];
 
 export const MAX_BUCKET = BUCKET_DELAYS_MINUTES.length - 1;

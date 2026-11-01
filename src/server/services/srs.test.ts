@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateNextEligible, shiftOutOfTheNight } from './srs.js';
+import { MAX_BUCKET, calculateNextEligible, shiftOutOfTheNight } from './srs.js';
 import { fromStamp, toStamp } from '../../shared/time.js';
 
 /** Built from local-time parts, since the night window is expressed in local time */
@@ -47,7 +47,7 @@ describe('stamps', () => {
 
 describe('calculateNextEligible', () => {
   it('never schedules into the night, whichever bucket', () => {
-    for (let bucket = 0; bucket <= 9; bucket++) {
+    for (let bucket = 0; bucket <= MAX_BUCKET; bucket++) {
       for (let run = 0; run < 20; run++) {
         expect(fromStamp(calculateNextEligible(bucket)).getHours()).toBeGreaterThanOrEqual(4);
       }

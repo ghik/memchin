@@ -6,34 +6,15 @@
  *   npm run shift-night-reviews -- --dry-run    list what would move, write nothing
  *   npm run shift-night-reviews
  */
-import net from 'net';
 import { getDb, initDb, saveDb } from '../server/db.js';
 import { shiftOutOfTheNight } from '../server/services/srs.js';
 import { fromStamp, toStamp } from '../shared/time.js';
+import { refuseWhileServerRunning } from './app-server.js';
 
 interface Row {
   hanzi: string;
   mode: string;
   nextEligible: string;
-}
-
-/**
- * The app server keeps the whole database in memory and writes it back whole on every save, so
- * anything written here while it runs is erased the next time it saves.
- */
-function appServerRunning(): Promise<boolean> {
-  const port = Number(process.env.PORT) || 3000;
-  return new Promise((resolve) => {
-    const socket = net.connect({ port, host: '127.0.0.1' });
-    const finish = (running: boolean) => {
-      socket.destroy();
-      resolve(running);
-    };
-    socket.setTimeout(500);
-    socket.on('connect', () => finish(true));
-    socket.on('timeout', () => finish(false));
-    socket.on('error', () => finish(false));
-  });
 }
 
 function scheduledRows(): Row[] {
@@ -57,13 +38,8 @@ function localTime(date: Date): string {
 async function main() {
   const dryRun = process.argv.slice(2).includes('--dry-run');
 
-  if (!dryRun && (await appServerRunning())) {
-    console.error(
-      `The app server is running on port ${Number(process.env.PORT) || 3000}. It holds the ` +
-        'whole database in memory and would overwrite this run.\n' +
-        'Stop it first, then start it again once this finishes.'
-    );
-    process.exit(1);
+  if (!dryRun) {
+    await refuseWhileServerRunning();
   }
 
   await initDb();
