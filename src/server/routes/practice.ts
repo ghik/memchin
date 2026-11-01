@@ -519,7 +519,7 @@ router.get('/forecast', (req, res) => {
   if (!mode || !PRACTICE_MODES.includes(mode)) {
     return res.status(400).json({ error: 'Valid mode is required' });
   }
-  const days = Math.min(Math.max(parseInt(req.query.days as string) || 120, 1), 365);
+  const days = Math.min(Math.max(parseInt(req.query.days as string) || 180, 1), 365);
   res.json({
     days: getDueForecast(
       mode,

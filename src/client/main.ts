@@ -3579,8 +3579,13 @@ const forecastRange = document.getElementById('forecast-range')!;
 const forecastMoreBtn = document.getElementById('forecast-more-btn') as HTMLButtonElement;
 const forecastCloseBtn = document.getElementById('forecast-close-btn')!;
 
-/** Four months to open with, then a month at a time on request */
-const FORECAST_START = 120;
+/**
+ * Six months to open with, then a month at a time on request.
+ *
+ * Enough to hold the whole schedule: the longest interval is 120 days and its spread can stretch
+ * one to 150, so nothing can fall due beyond that, and the opening view cuts nothing off.
+ */
+const FORECAST_START = 180;
 const FORECAST_PAGE = 30;
 const FORECAST_MAX = 365;
 
