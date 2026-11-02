@@ -19,7 +19,12 @@ import type { Example, Stats } from '../shared/types.js';
 import { takesExamples } from '../shared/labels.js';
 import { usesWord } from '../shared/sentence-match.js';
 import { fromStamp } from '../shared/time.js';
-import { showStrokeOrder, startWritingQuiz, type WritingQuiz } from './handwriting.js';
+import {
+  restyleWriting,
+  showStrokeOrder,
+  startWritingQuiz,
+  type WritingQuiz,
+} from './handwriting.js';
 import { createInkPad, type InkPad } from './ink.js';
 import {
   toNumberedPinyin,
@@ -223,6 +228,8 @@ themeCheckbox.checked = isDark;
 themeCheckbox.addEventListener('change', () => {
   document.body.classList.toggle('dark', themeCheckbox.checked);
   localStorage.setItem('theme', themeCheckbox.checked ? 'dark' : 'light');
+  // A character on screen was drawn in the colours of the theme being left behind
+  restyleWriting();
 });
 
 // Sidebar nav

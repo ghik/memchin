@@ -1,4 +1,4 @@
-import HanziWriter from 'hanzi-writer';
+import HanziWriter, { type ColorOptions } from 'hanzi-writer';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -93,13 +93,36 @@ function createPad(container: HTMLElement): { svg: SVGSVGElement; size: number }
   return { svg, size };
 }
 
-function colors() {
+function colors(): Partial<ColorOptions> {
   return {
     strokeColor: cssColor('--text'),
     drawingColor: cssColor('--accent'),
     outlineColor: cssColor('--border'),
     highlightColor: cssColor('--accent'),
   };
+}
+
+/**
+ * The writers on screen now.
+ *
+ * Hanzi Writer is given colours as values, read off the stylesheet at the moment a writer is
+ * made, so it has no way of noticing that the theme has changed under it. Keeping the live ones
+ * to hand is what lets them be told.
+ */
+const live = new Set<HanziWriter>();
+
+/**
+ * Puts the colours of the theme now in force on the characters already on screen, which a writer
+ * made under the other one would otherwise keep until it was replaced.
+ */
+export function restyleWriting(): void {
+  const colours = Object.entries(colors()) as [keyof ColorOptions, string][];
+  for (const writer of live) {
+    for (const [name, value] of colours) {
+      // No fade: the rest of the page changes theme in one go, and so should this
+      void writer.updateColor(name, value, { duration: 0 });
+    }
+  }
 }
 
 export interface WritingQuiz {
@@ -147,9 +170,11 @@ export function startWritingQuiz(
       }
     },
   });
+  live.add(writer);
   /** Takes the quiz down, so nothing further is reported for a character that is done with */
   const abandon = () => {
     cancelled = true;
+    live.delete(writer);
     writer.cancelQuiz();
   };
   /** Where a resume picks up: the stroke the last mistake was made on */
@@ -209,6 +234,7 @@ let looping: HanziWriter[] = [];
 export function showStrokeOrder(container: HTMLElement, word: string): void {
   for (const writer of looping) {
     void writer.pauseAnimation();
+    live.delete(writer);
   }
   looping = [];
   container.innerHTML = '';
@@ -238,6 +264,7 @@ export function showStrokeOrder(container: HTMLElement, word: string): void {
       },
     });
     looping.push(writer);
+    live.add(writer);
     void writer.loopCharacterAnimation();
   }
 }
