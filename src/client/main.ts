@@ -1466,10 +1466,24 @@ const ITEM_VISIBLE = 20;
 // numbered pinyin and the trad|simp pair inline.
 const CEDICT_REF_RE = /(?:([一-鿿]+)(?:\|([一-鿿]+))?)?\[([a-zA-Z0-9: ]+)\]/g;
 
+/**
+ * Whether what stands in the brackets is a reading rather than something else written in square
+ * brackets. A reference carries numbered pinyin, so it has its tone numbers and reads as pinyin;
+ * a label like [measure word for books] has neither and is not to be set as one.
+ */
+function isReading(inside: string): boolean {
+  return /[1-5]/.test(inside) && validatePinyin(inside);
+}
+
 function formatCedictRefs(text: string): string {
   return text.replace(
     CEDICT_REF_RE,
-    (_match, trad: string | undefined, simp: string | undefined, pinyin: string) => {
+    (match, trad: string | undefined, simp: string | undefined, pinyin: string) => {
+      // The hanzi says it is a reference even if the reading is odd; without it, the reading is
+      // all there is to go on
+      if (!trad && !simp && !isReading(pinyin.trim())) {
+        return match;
+      }
       let pretty: string;
       try {
         pretty = numberedToToneMarked(pinyin.trim());
