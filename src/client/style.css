@@ -1208,8 +1208,9 @@ body.dark .preview-queued {
 
 /*
  * The question is asked in the brush form — the hand the character is written by, which is what
- * a learner is being asked to recognise. Only the question: an answer is there to be read, and
- * so are the examples below the question, which say so for themselves further down.
+ * a learner is being asked to recognise, and which the revealed answer repeats. The system's face
+ * is kept for the small print: sentences, lists, the character breakdown. Those are read, and the
+ * examples under a question say so for themselves further down.
  */
 .prompt {
   font-family: var(--font-latin), var(--font-handwritten);
@@ -1639,6 +1640,8 @@ body.dark .answer-section input.invalid:focus {
  * carries — but a size down from its 48px, since here it shares the line with the pinyin.
  */
 .answer-hanzi {
+  /* The character itself, in the hand it is written by, as the question showed it */
+  font-family: var(--font-handwritten);
   font-size: 36px;
   font-weight: 300;
   line-height: 1.2;
