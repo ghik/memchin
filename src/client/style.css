@@ -56,9 +56,12 @@
   --font-latin: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto;
   /* 楷体, the brush form characters are written by hand in */
   --font-handwritten: 'Kaiti SC', 'Kaiti TC', 'KaiTi', 'STKaiti', serif;
+  /* The ink the question is written in: darker and cooler than the text around it */
+  --hanzi-prompt: #24406e;
 }
 
 body.dark {
+  --hanzi-prompt: #a8bde6;
   --bg: #1a1b2e;
   --surface: #242538;
   --surface-2: #1e1f32;
@@ -1440,13 +1443,18 @@ body.dark .preview-queued {
   margin: 12px auto;
 }
 
+/*
+ * A size above the 48px the rest of the prompt is set in, because 楷体 draws smaller than the
+ * printed face at the same size — a brush stroke leaves more air inside the character.
+ */
 .hanzi-row {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 24px;
   font-weight: 300;
-  font-size: 48px;
+  font-size: 56px;
+  color: var(--hanzi-prompt);
 }
 
 body.dark .feedback.correct {
@@ -1642,7 +1650,7 @@ body.dark .answer-section input.invalid:focus {
 .answer-hanzi {
   /* The character itself, in the hand it is written by, as the question showed it */
   font-family: var(--font-handwritten);
-  font-size: 36px;
+  font-size: 42px;
   font-weight: 300;
   line-height: 1.2;
 }
