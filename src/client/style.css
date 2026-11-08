@@ -48,9 +48,15 @@
   --btn-browse-bg-hover: #d4edda;
   --btn-browse-color: #1a6b3a;
   --btn-browse-border: #a8d5b5;
-  /* 楷体, the brush form characters are written in: not a colour, but it belongs with them */
+  /*
+   * The three faces in play. The first carries no Han characters at all, which is what lets a
+   * rule put one of the others behind it: the English stays in the system's face and the hanzi
+   * fall through to the Chinese one named next.
+   */
+  --font-latin: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto;
+  /* 楷体, the brush form characters are written by hand in */
   --font-handwritten: 'Kaiti SC', 'Kaiti TC', 'KaiTi', 'STKaiti', serif;
-  /* The printed form, for the one place that shows it against the brush one */
+  /* The printed form, as a book sets them */
   --font-printed: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 }
 
@@ -107,15 +113,8 @@ body.dark {
   padding: 0;
 }
 
-/*
- * The Latin families carry no Han characters, so the brush form at the end of the stack is what
- * every hanzi falls through to while the surrounding text stays in the system's own face. Before
- * it was named here, characters were set in whatever the device happened to offer — PingFang on
- * this one, something else on the next.
- */
 body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, var(--font-handwritten), sans-serif;
+  font-family: var(--font-latin), sans-serif;
   background: var(--bg);
   color: var(--text);
   height: 100vh;
@@ -1209,7 +1208,13 @@ body.dark .preview-queued {
   }
 }
 
+/*
+ * The question is asked in the brush form — the hand the character is written by, which is what
+ * a learner is being asked to recognise. Only the question: an answer is there to be read, and
+ * so are the examples below the question, which say so for themselves further down.
+ */
 .prompt {
+  font-family: var(--font-latin), var(--font-handwritten);
   text-align: center;
   font-size: 48px;
   margin-bottom: 40px;
@@ -1452,11 +1457,6 @@ body.dark .preview-queued {
 
 .hanzi-handwritten {
   font-family: var(--font-handwritten);
-  color: #2255bb;
-}
-
-body.dark .hanzi-handwritten {
-  color: #6699ff;
 }
 
 body.dark .feedback.correct {
@@ -1689,7 +1689,9 @@ body.dark .answer-section input.invalid:focus {
   margin-right: 3px;
 }
 
+/* Sentences are there to be read, so they keep the face the rest of the page is set in */
 .example-hint {
+  font-family: var(--font-latin), sans-serif;
   margin-top: 15px;
   font-size: 18px;
   line-height: 1.6;
@@ -1798,8 +1800,7 @@ body.dark .answer-section input.invalid:focus {
   align-items: baseline;
   gap: 0.25em;
   font-size: 1.3em;
-  /* The brush form for what it covers, and the font with everything for what it does not */
-  font-family: var(--font-handwritten), 'BabelStone Han', sans-serif;
+  font-family: 'BabelStone Han', sans-serif;
 }
 
 .tree-hanzi {
@@ -1969,7 +1970,7 @@ body.dark .answer-section input.invalid:focus {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 16px;
-  font-family: var(--font-handwritten), 'BabelStone Han', sans-serif;
+  font-family: 'BabelStone Han', sans-serif;
   font-size: 5rem;
   line-height: 1;
   display: inline-flex;
