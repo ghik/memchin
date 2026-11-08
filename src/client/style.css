@@ -49,15 +49,13 @@
   --btn-browse-color: #1a6b3a;
   --btn-browse-border: #a8d5b5;
   /*
-   * The three faces in play. The first carries no Han characters at all, which is what lets a
-   * rule put one of the others behind it: the English stays in the system's face and the hanzi
-   * fall through to the Chinese one named next.
+   * The two faces in play. The first carries no Han characters at all, which is what lets a rule
+   * put the other behind it: the English stays in the system's face and the hanzi fall through to
+   * the Chinese one named next.
    */
   --font-latin: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto;
   /* 楷体, the brush form characters are written by hand in */
   --font-handwritten: 'Kaiti SC', 'Kaiti TC', 'KaiTi', 'STKaiti', serif;
-  /* The printed form, as a book sets them */
-  --font-printed: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 }
 
 body.dark {
@@ -1448,15 +1446,6 @@ body.dark .preview-queued {
   gap: 24px;
   font-weight: 300;
   font-size: 48px;
-}
-
-/* Against .hanzi-handwritten beside it: the printed form is the point of showing both */
-.hanzi-standard {
-  font-family: var(--font-printed);
-}
-
-.hanzi-handwritten {
-  font-family: var(--font-handwritten);
 }
 
 body.dark .feedback.correct {

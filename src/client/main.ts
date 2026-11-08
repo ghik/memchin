@@ -1826,9 +1826,9 @@ function renderPrompt(question: PracticeQuestion) {
     }
     promptDiv.innerHTML = promptHtml;
   } else {
-    // hanzi->X modes: show clickable hanzi prompt
-    const clickablePrompt = clickableHanzi(word.hanzi, 'prompt-hanzi');
-    const hanziRow = `<div class="hanzi-row"><div class="hanzi-standard">${clickablePrompt}</div><div class="hanzi-handwritten">${word.hanzi}</div></div>`;
+    // hanzi->X modes: show clickable hanzi prompt. One copy of it, in the brush form the
+    // stylesheet sets the question in — it used to stand beside a printed copy of itself
+    const hanziRow = `<div class="hanzi-row">${clickableHanzi(word.hanzi, 'prompt-hanzi')}</div>`;
     if (word.examples.length > 0) {
       promptDiv.innerHTML = `${hanziRow}<div class="example-hint">${formatExampleHints(word.examples)}</div>`;
     } else {
