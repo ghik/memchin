@@ -45,7 +45,8 @@ export function parseGeneratedSentences(raw: string, count: number): Example[] {
     }
     const sentence: Example = {
       hanzi: hanzi.trim(),
-      pinyin: pinyin.trim(),
+      // Lower case, as every other pinyin in the deck is
+      pinyin: pinyin.trim().toLowerCase(),
       english: english.trim(),
     };
     if (sentence.hanzi === '' || sentence.pinyin === '' || sentence.english === '') {

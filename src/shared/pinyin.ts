@@ -448,10 +448,14 @@ export function numberedToToneMarked(pinyin: string): string {
  *      "huǒchē zhàn" -> "huǒchē zhàn"
  */
 export function normalizePinyinInput(pinyin: string): string {
-  if (!/[1-5]/.test(pinyin)) {
-    return splitPinyin(pinyin);
+  // Lower case throughout, proper nouns included: pinyin is how a word sounds, and a capital says
+  // something about the word instead. Answers were always matched without regard to case, so this
+  // is about what is kept and shown rather than about what is accepted.
+  const lower = pinyin.toLowerCase();
+  if (!/[1-5]/.test(lower)) {
+    return splitPinyin(lower);
   }
-  return pinyin
+  return lower
     .split(/\s+/)
     .map((token) =>
       numberedToToneMarked(token.replace(/([1-5])(?=[a-zA-Z])/g, '$1 ')).replace(/\s+/g, '')

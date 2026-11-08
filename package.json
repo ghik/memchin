@@ -17,6 +17,7 @@
     "reinfer-words": "tsx src/scripts/reinfer-words.ts",
     "shift-night-reviews": "tsx src/scripts/shift-night-reviews.ts",
     "promote-to-120d": "tsx src/scripts/promote-to-120d.ts",
+    "lowercase-pinyin": "tsx src/scripts/lowercase-pinyin.ts",
     "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"scripts/**/*.ts\"",
     "test": "vitest run",

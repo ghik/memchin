@@ -73,7 +73,12 @@ ${wordList}`;
       }
       const result = new Map<string, Example[]>();
       for (const item of items) {
-        result.set(item.hanzi, item.examples);
+        // Lower case, as every other pinyin in the deck is: the model capitalises a proper noun
+        // in the middle of a sentence, and "Běijīng" among the readings is a word about itself
+        result.set(
+          item.hanzi,
+          item.examples.map((example) => ({ ...example, pinyin: example.pinyin.toLowerCase() }))
+        );
       }
 
       return result;
