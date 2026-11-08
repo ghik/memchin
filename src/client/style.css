@@ -50,6 +50,8 @@
   --btn-browse-border: #a8d5b5;
   /* 楷体, the brush form characters are written in: not a colour, but it belongs with them */
   --font-handwritten: 'Kaiti SC', 'Kaiti TC', 'KaiTi', 'STKaiti', serif;
+  /* The printed form, for the one place that shows it against the brush one */
+  --font-printed: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 }
 
 body.dark {
@@ -105,8 +107,15 @@ body.dark {
   padding: 0;
 }
 
+/*
+ * The Latin families carry no Han characters, so the brush form at the end of the stack is what
+ * every hanzi falls through to while the surrounding text stays in the system's own face. Before
+ * it was named here, characters were set in whatever the device happened to offer — PingFang on
+ * this one, something else on the next.
+ */
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, var(--font-handwritten), sans-serif;
   background: var(--bg);
   color: var(--text);
   height: 100vh;
@@ -1436,7 +1445,9 @@ body.dark .preview-queued {
   font-size: 48px;
 }
 
+/* Against .hanzi-handwritten beside it: the printed form is the point of showing both */
 .hanzi-standard {
+  font-family: var(--font-printed);
 }
 
 .hanzi-handwritten {
@@ -1635,15 +1646,6 @@ body.dark .answer-section input.invalid:focus {
 }
 
 /*
- * The answer to a question answered by writing is shown in the brush form, which is the shape of
- * the strokes the question was asking for. Its own colour, though: the blue on the prompt's copy
- * is there to tell it from the printed form beside it, and here it stands alone.
- */
-#practice-screen.inkwriting .answer-hanzi {
-  font-family: var(--font-handwritten);
-}
-
-/*
  * Set like the question's hanzi — weight 300 in the body font, not the 500 the answer block
  * carries — but a size down from its 48px, since here it shares the line with the pinyin.
  */
@@ -1796,7 +1798,8 @@ body.dark .answer-section input.invalid:focus {
   align-items: baseline;
   gap: 0.25em;
   font-size: 1.3em;
-  font-family: 'BabelStone Han', sans-serif;
+  /* The brush form for what it covers, and the font with everything for what it does not */
+  font-family: var(--font-handwritten), 'BabelStone Han', sans-serif;
 }
 
 .tree-hanzi {
@@ -1966,7 +1969,7 @@ body.dark .answer-section input.invalid:focus {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 16px;
-  font-family: 'BabelStone Han', sans-serif;
+  font-family: var(--font-handwritten), 'BabelStone Han', sans-serif;
   font-size: 5rem;
   line-height: 1;
   display: inline-flex;
