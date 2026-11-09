@@ -614,17 +614,21 @@ export function setAllProgressWordMode(hanzi: string): number {
   return changes;
 }
 
+/**
+ * Forgets what one mode had made of a hanzi, and — when it is being called a character rather
+ * than a word — says so about the hanzi rather than about the mode.
+ *
+ * The flag means a hanzi is known as a piece of other words and not as a word in its own right,
+ * which is true of the hanzi or of nothing. Setting it only on the row being reset left the other
+ * word modes holding it as a word: still offering it, still counting it as one.
+ */
 export function resetProgressBucket(hanzi: string, mode: string, toCharacterModeOnly = false): void {
+  db.run(
+    'UPDATE progress SET bucket = NULL, next_eligible = NULL WHERE hanzi = ? AND mode = ?',
+    [hanzi, mode]
+  );
   if (toCharacterModeOnly) {
-    db.run(
-      'UPDATE progress SET bucket = NULL, next_eligible = NULL, character_mode_only = 1 WHERE hanzi = ? AND mode = ?',
-      [hanzi, mode]
-    );
-  } else {
-    db.run(
-      'UPDATE progress SET bucket = NULL, next_eligible = NULL WHERE hanzi = ? AND mode = ?',
-      [hanzi, mode]
-    );
+    db.run('UPDATE progress SET character_mode_only = 1 WHERE hanzi = ?', [hanzi]);
   }
   saveDb();
 }
