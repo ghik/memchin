@@ -200,6 +200,31 @@ describe('erhua normalization', () => {
   });
 });
 
+describe('ü in numbered pinyin', () => {
+  /**
+   * A ü with a tone mark of its own goes through the tone table as v. The ü of lüè has no mark —
+   * the tone sits on the e — and was being left alone, then dropped by the ASCII filter, so the
+   * answer it was matched against had no ü in it at all.
+   */
+  it('writes a ü as v, marked or not', () => {
+    expect(toNumberedPinyin('lüè')).toBe('lve4');
+    expect(toNumberedPinyin('cèlüè')).toBe('ce4lve4');
+    expect(toNumberedPinyin('lǜ')).toBe('lv4');
+    expect(toNumberedPinyin('nǚ')).toBe('nv3');
+  });
+
+  it('accepts either spelling of it as an answer', () => {
+    expect(pinyinMatches('lve4', 'lüè')).toBe(true);
+    expect(pinyinMatches('lüe4', 'lüè')).toBe(true);
+    expect(pinyinMatches('ce4lve4', 'cèlüè')).toBe(true);
+  });
+
+  it('no longer takes a u for a ü', () => {
+    expect(pinyinMatches('lue4', 'lüè')).toBe(false);
+    expect(pinyinMatches('ce4le4', 'cèlüè')).toBe(false);
+  });
+});
+
 describe('pinyinMatches', () => {
   it('matches numbered input against tone-marked expected', () => {
     expect(pinyinMatches('ge4ren2', 'gèrén')).toBe(true);

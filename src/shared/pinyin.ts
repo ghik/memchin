@@ -293,6 +293,13 @@ export function toNumberedPinyin(pinyin: string): string {
           const [base, t] = TONE_TO_NUMBER[char];
           result += base;
           tone = t;
+        } else if (char === 'ü') {
+          // Written v, as numbered pinyin has no way to write the umlaut and the rest of the app
+          // already spells it so. A ü carrying a tone mark comes through the table above as v;
+          // one that does not — the ü of lüè, whose tone sits on the e — was left as it was, and
+          // then dropped by the ASCII filter in normalizePinyin, which is why "lve4" would not
+          // match the lüè it says
+          result += 'v';
         } else {
           result += char;
         }
