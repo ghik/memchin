@@ -213,8 +213,12 @@ export function startWritingQuiz(
   return { abandon, resume: () => ask(mistakeAt) };
 }
 
-/** The largest a square in a revealed answer gets, one character of a word being worth no more */
-const MAX_ANSWER_SIZE = 160;
+/**
+ * The largest a square in a revealed answer gets. Smaller than the pad a character is written on:
+ * the answer is being read rather than written in, and on a writing question it now shares the
+ * room with the learner's own hand below it.
+ */
+const MAX_ANSWER_SIZE = 110;
 
 /** Squares beyond this many go on another line rather than shrinking the whole row */
 const MAX_PER_ROW = 3;

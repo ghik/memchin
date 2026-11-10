@@ -15,7 +15,7 @@ import type {
   CedictEntry,
   Word,
 } from './services.js';
-import type { Example, Stats } from '../shared/types.js';
+import type { Example, Ink, Stats } from '../shared/types.js';
 import { takesExamples } from '../shared/labels.js';
 import { usesWord } from '../shared/sentence-match.js';
 import { fromStamp } from '../shared/time.js';
@@ -25,7 +25,7 @@ import {
   startWritingQuiz,
   type WritingQuiz,
 } from './handwriting.js';
-import { createInkPad, type InkPad } from './ink.js';
+import { createInkPad, renderInk, type InkPad } from './ink.js';
 import {
   toNumberedPinyin,
   validatePinyin,
@@ -151,6 +151,7 @@ function revealAnswer(question: PracticeQuestion, label = ''): void {
   feedbackDiv.innerHTML = `${label}<div class="correct-answer">${head}${inlineRest}</div>`;
   showAnswerDetails(rest);
   mountStrokeOrder();
+  mountWrittenInk();
 }
 
 const feedbackActions = document.getElementById('feedback-actions')!;
@@ -1852,6 +1853,7 @@ function refreshPracticeView(hanzi: string) {
     revealed.innerHTML = `${head}${answerIsWritten() ? '' : rest}`;
     showAnswerDetails(rest);
     mountStrokeOrder();
+    mountWrittenInk();
   }
 }
 
@@ -1958,9 +1960,21 @@ function stopWriting() {
 /** The pad being written on, if any */
 let inkPad: InkPad | null = null;
 
+/**
+ * What was last written on it, kept for the answer to show back.
+ *
+ * Taken before the pad goes, since the answer is only revealed once it has: what the learner
+ * wants to see beside the character is the hand they wrote it in, which is not in the reading.
+ */
+let lastDrawing: Ink | null = null;
+
+/** How much of the pad's width the answer shows it at */
+const WRITING_SHOWN_AT = 0.6;
+
 /** Puts up a strip to write the word on, to be read back as text */
 function startInk() {
   stopInk();
+  lastDrawing = null;
   // Shown before the strip is made, so it can be sized to the room it has
   inkPadDiv.classList.remove('hidden');
   inkActions.classList.remove('hidden');
@@ -2041,6 +2055,15 @@ function handleWritten(question: PracticeQuestion) {
   showFinalFeedback(question, 'correct', label);
 }
 
+/** Puts the learner's own writing in a revealed answer, below the strokes it was aiming at */
+function mountWrittenInk() {
+  const target = feedbackDiv.querySelector<HTMLElement>('.written-ink');
+  if (target && lastDrawing) {
+    target.innerHTML = '';
+    target.appendChild(renderInk(lastDrawing, Math.round(lastDrawing.width * WRITING_SHOWN_AT)));
+  }
+}
+
 /** Starts the stroke order animation in a revealed answer, which the writing modes put there */
 function mountStrokeOrder() {
   const target = feedbackDiv.querySelector<HTMLElement>('.stroke-order');
@@ -2105,7 +2128,8 @@ function formatAnswerParts(question: PracticeQuestion): { head: string; rest: st
 
   const head =
     `${hanzi} ${pinyin}` +
-    (answerIsWritten() ? `<div class="stroke-order" data-hanzi="${word.hanzi}"></div>` : '');
+    (answerIsWritten() ? `<div class="stroke-order" data-hanzi="${word.hanzi}"></div>` : '') +
+    (lastDrawing ? `<div class="written-ink"></div>` : '');
 
   // Everything known about the word, whichever side of it was the question: the question is no
   // longer on the screen to be read off, so an answer that leaves half of it out leaves a gap
@@ -2351,9 +2375,11 @@ async function readDrawing(expected: string): Promise<string> {
     complainAboutAnswer('Write the word on the pad first.');
     return '';
   }
+  const ink = inkPad.ink();
+  lastDrawing = ink;
   try {
     submitBtn.disabled = true;
-    const { reads } = await recognizeInk(inkPad.ink());
+    const { reads } = await recognizeInk(ink);
     const answer = pickReading(reads, expected);
     if (answer === '') {
       complainAboutAnswer('Could not make anything of that. Try writing it again.');
@@ -2469,6 +2495,9 @@ function recordPracticeAttempt(hanzi: string, answer: string, outcome: PracticeA
 function handleSkip() {
   const question = questions[currentIndex];
   const hanzi = question.word.hanzi;
+  if (inkPad && !inkPad.isEmpty()) {
+    lastDrawing = inkPad.ink();
+  }
   recordPracticeAttempt(hanzi, '', 'skipped');
   if (currentMode === 'handwriting') {
     // Not knowing a character is a reason to look at its strokes and write it, not a reason to

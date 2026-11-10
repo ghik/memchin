@@ -1337,6 +1337,13 @@ body.dark .preview-queued {
   margin-bottom: 12px;
 }
 
+/* The learner's own writing, shown back in the answer under the strokes it was aiming at */
+.written-ink {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
 /* The strip the word is written on */
 .ink-pad {
   /* Full width even while empty, so the strip can be sized to the room before it exists */

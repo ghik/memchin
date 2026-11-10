@@ -49,6 +49,26 @@ function sheet(width: number, height: number): SVGSVGElement {
   return svg;
 }
 
+/**
+ * The ink as it was drawn, on a sheet `width` pixels across: the pad over again at another size,
+ * which the view box does by scaling the coordinates the strokes were taken down in. The stroke
+ * itself scales with them, so the writing keeps the weight of the hand that made it.
+ */
+export function renderInk(ink: Ink, width: number): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(Math.round((ink.height * width) / ink.width)));
+  svg.setAttribute('viewBox', `0 0 ${ink.width} ${ink.height}`);
+  svg.classList.add('writing-grid', 'ink-sheet');
+  for (const stroke of ink.strokes) {
+    const line = document.createElementNS(SVG_NS, 'polyline');
+    line.classList.add('ink-stroke');
+    line.setAttribute('points', stroke.x.map((x, point) => `${x},${stroke.y[point]}`).join(' '));
+    svg.appendChild(line);
+  }
+  return svg;
+}
+
 /** Puts a strip in `container` and lets it be written on with a finger, a pen or a mouse */
 export function createInkPad(container: HTMLElement): InkPad {
   container.innerHTML = '';
