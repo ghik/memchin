@@ -1451,6 +1451,14 @@ body.dark .preview-queued {
 }
 
 /*
+ * The auto margin that centres a single pad shares the spare width out between them when there
+ * are several, which is the space that outlived the gap being taken off this row.
+ */
+.stroke-order .writing-grid {
+  margin: 0;
+}
+
+/*
  * A size above the 48px the rest of the prompt is set in, because 楷体 draws smaller than the
  * printed face at the same size — a brush stroke leaves more air inside the character.
  */
