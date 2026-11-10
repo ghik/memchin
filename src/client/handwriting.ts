@@ -223,9 +223,6 @@ const MAX_ANSWER_SIZE = 110;
 /** Squares beyond this many go on another line rather than shrinking the whole row */
 const MAX_PER_ROW = 3;
 
-/** Has to match the gap the stylesheet puts between the squares, or the last one is cut off */
-const GAP = 8;
-
 /** The animations running now, stopped when the next lot starts rather than left looping unseen */
 let looping: HanziWriter[] = [];
 
@@ -246,7 +243,8 @@ export function showStrokeOrder(container: HTMLElement, word: string): void {
   const characters = [...word];
   const perRow = Math.min(characters.length, MAX_PER_ROW);
   const room = container.clientWidth || MAX_ANSWER_SIZE * perRow;
-  const size = Math.min(MAX_ANSWER_SIZE, Math.floor((room - GAP * (perRow - 1)) / perRow));
+  // Nothing to allow for between them: the stylesheet sets them flush
+  const size = Math.min(MAX_ANSWER_SIZE, Math.floor(room / perRow));
 
   for (const character of characters) {
     const svg = ruledSquare(size);

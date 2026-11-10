@@ -1441,11 +1441,11 @@ body.dark .preview-queued {
 }
 
 /* The answer's own copy of the word, written out in order, a square per character */
+/* The squares sit flush, as the ruled squares of a practice sheet do */
 .stroke-order {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
   width: 100%;
   margin: 12px auto;
 }
