@@ -795,7 +795,10 @@ function queryReviewWords(
   const f = getWordFilters(mode, categories, excludedCategories, characterMode);
   const dueFilter = dueOnly ? "AND p.next_eligible <= datetime('now')" : '';
   const bucketFilter = buckets ? `AND p.bucket IN (${buckets.map(() => '?').join(', ')})` : '';
-  const orderBy = random ? 'RANDOM()' : 'p.next_eligible ASC';
+  // Longest overdue first, and shuffled within a moment: a round marked in one go shares a due
+  // time to the second, and ordering on that alone brings the same words up in the same order
+  // every time — 709 of them landed on one second when the deck was seeded
+  const orderBy = random ? 'RANDOM()' : 'p.next_eligible ASC, RANDOM()';
   return queryWords(
     `
       SELECT w.* FROM words w JOIN progress p ON w.hanzi = p.hanzi
