@@ -4405,6 +4405,34 @@ addPinyinInput.addEventListener('input', () => {
   }
 });
 
+/** Whether the form is already showing something the AI has said about this word */
+function hasInferredData(): boolean {
+  return (
+    aiEnglishValues.length > 0 || aiCategoryValues.length > 0 || aiNotesInput.value.trim() !== ''
+  );
+}
+
+/**
+ * Enter in the hanzi box asks the AI about the word, unless it has been asked already.
+ *
+ * The lookup that fills the form is debounced, so it is finished first: Enter pressed straight
+ * after the last character would otherwise be answered on what the box held before it.
+ */
+async function inferFromHanziBox(): Promise<void> {
+  const hanzi = addHanziInput.value.trim();
+  if (!hanzi) {
+    return;
+  }
+  if (lookupTimer) {
+    clearTimeout(lookupTimer);
+    lookupTimer = null;
+    await performHanziLookup(hanzi);
+  }
+  if (!hasInferredData()) {
+    inferBtn.click();
+  }
+}
+
 inferBtn.addEventListener('click', async () => {
   const hanzi = addHanziInput.value.trim();
   if (!hanzi) {
@@ -4797,6 +4825,16 @@ addHanziInput.addEventListener('input', () => {
     return;
   }
   lookupTimer = setTimeout(() => performHanziLookup(hanzi), 300);
+});
+
+addHanziInput.addEventListener('keydown', (e) => {
+  // Enter is how a Chinese keyboard accepts the character being composed, and that keystroke is
+  // not a word being asked about
+  if (e.isComposing || e.key !== 'Enter') {
+    return;
+  }
+  e.preventDefault();
+  void inferFromHanziBox();
 });
 
 function renderCedictEntries(entries: CedictEntry[]) {
