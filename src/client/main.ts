@@ -558,6 +558,14 @@ let roundNumber = 1;
  * once the whole round has been sent, so that is when the history can be written.
  */
 let practiceAttempts: PracticeAttemptReport[] = [];
+/**
+ * Set when the character on screen is to be asked for again the moment Next is pressed, as well
+ * as going on the round's retry list.
+ *
+ * Handwriting practises a shape by drawing it, so a character whose strokes have just been shown
+ * is asked for straight away — and again after the round, like any missed answer anywhere else.
+ */
+let redrawCurrent = false;
 let submitBlocked = false;
 let nextBlocked = false;
 let nextBlockedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -651,6 +659,7 @@ function saveSession() {
       incorrectThisRound,
       roundNumber,
       practiceAttempts,
+      redrawCurrent,
     })
   );
   updateNavProgress();
@@ -676,6 +685,7 @@ function restoreSession(): boolean {
     incorrectThisRound = data.incorrectThisRound;
     roundNumber = data.roundNumber;
     practiceAttempts = data.practiceAttempts ?? [];
+    redrawCurrent = data.redrawCurrent ?? false;
     showScreen(practiceScreen);
     showQuestion();
     return true;
@@ -1346,6 +1356,7 @@ async function handleStart(
     roundNumber = 1;
     newWords.clear();
     practiceAttempts = [];
+    redrawCurrent = false;
 
     closePreview();
     closeBrowse();
@@ -1979,6 +1990,8 @@ function stopInk() {
 /** Puts up a blank pad for `question`, which is marked once its last stroke is in */
 function startWriting(question: PracticeQuestion) {
   stopWriting();
+  // A character on a blank pad is not waiting to be asked for again: it is being asked for now
+  redrawCurrent = false;
   writingPad.classList.remove('hidden');
   writingQuiz = startWritingQuiz(writingPad, question.word.hanzi, {
     onMistake: () => recordWritingMistake(question),
@@ -2105,6 +2118,11 @@ function handleWritten(question: PracticeQuestion) {
   // pad absorbed on its own would pass as a first-time success
   if (!results.has(hanzi)) {
     results.set(hanzi, roundNumber + missed);
+  }
+  if (missed > 0 && !incorrectThisRound.includes(question)) {
+    // Written in the end, but not cleanly: a missed answer comes round again after the round here
+    // as it does in every other mode
+    incorrectThisRound.push(question);
   }
   const label =
     missed > 0 ? `✓ Written, after ${missed} mistake${missed === 1 ? '' : 's'}` : undefined;
@@ -2564,11 +2582,20 @@ function handleSkip() {
   }
   recordPracticeAttempt(hanzi, '', 'skipped');
   incorrectThisRound.push(question);
+  // A character whose strokes have just been shown is asked for again on the spot, since drawing
+  // it is the exercise — and it comes round again after the round, as a miss does anywhere
+  redrawCurrent = currentMode === 'handwriting';
   showFinalFeedback(question, 'skip');
 }
 
 // Handle next question
 function handleNext() {
+  if (redrawCurrent) {
+    redrawCurrent = false;
+    showQuestion();
+    saveSession();
+    return;
+  }
   currentIndex++;
 
   if (currentIndex >= questions.length) {
