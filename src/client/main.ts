@@ -558,14 +558,6 @@ let roundNumber = 1;
  * once the whole round has been sent, so that is when the history can be written.
  */
 let practiceAttempts: PracticeAttemptReport[] = [];
-/**
- * Set when the character on screen is to be asked for again as soon as Next is pressed, rather
- * than being put off to another round. That is what handwriting does with a skip: it shows the
- * strokes, and then asks for them. A wrong stroke never gets this far, the pad having started the
- * drawing over by itself; the other modes are testing recall over a gap, which a later round
- * serves better than asking twice in a row.
- */
-let redrawCurrent = false;
 let submitBlocked = false;
 let nextBlocked = false;
 let nextBlockedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -659,7 +651,6 @@ function saveSession() {
       incorrectThisRound,
       roundNumber,
       practiceAttempts,
-      redrawCurrent,
     })
   );
   updateNavProgress();
@@ -685,7 +676,6 @@ function restoreSession(): boolean {
     incorrectThisRound = data.incorrectThisRound;
     roundNumber = data.roundNumber;
     practiceAttempts = data.practiceAttempts ?? [];
-    redrawCurrent = data.redrawCurrent ?? false;
     showScreen(practiceScreen);
     showQuestion();
     return true;
@@ -1356,7 +1346,6 @@ async function handleStart(
     roundNumber = 1;
     newWords.clear();
     practiceAttempts = [];
-    redrawCurrent = false;
 
     closePreview();
     closeBrowse();
@@ -1990,8 +1979,6 @@ function stopInk() {
 /** Puts up a blank pad for `question`, which is marked once its last stroke is in */
 function startWriting(question: PracticeQuestion) {
   stopWriting();
-  // A character on a blank pad is not waiting to be asked for again: it is being asked for now
-  redrawCurrent = false;
   writingPad.classList.remove('hidden');
   writingQuiz = startWritingQuiz(writingPad, question.word.hanzi, {
     onMistake: () => recordWritingMistake(question),
@@ -2576,25 +2563,12 @@ function handleSkip() {
     lastDrawing = inkPad.ink();
   }
   recordPracticeAttempt(hanzi, '', 'skipped');
-  if (currentMode === 'handwriting') {
-    // Not knowing a character is a reason to look at its strokes and write it, not a reason to
-    // put it off to another round, so it is asked for again like a miss — and counted as one,
-    // the skip being on record as an answer
-    redrawCurrent = true;
-  } else {
-    incorrectThisRound.push(question);
-  }
+  incorrectThisRound.push(question);
   showFinalFeedback(question, 'skip');
 }
 
 // Handle next question
 function handleNext() {
-  if (redrawCurrent) {
-    redrawCurrent = false;
-    showQuestion();
-    saveSession();
-    return;
-  }
   currentIndex++;
 
   if (currentIndex >= questions.length) {
