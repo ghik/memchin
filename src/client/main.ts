@@ -2041,17 +2041,27 @@ function recordWritingMistake(question: PracticeQuestion) {
 function offerUnmistake(question: PracticeQuestion) {
   setFeedbackActions(`<button class="synonym-btn" id="unmistake-btn">Not a mistake</button>`);
   document.getElementById('unmistake-btn')!.addEventListener('click', () => {
-    const hanzi = question.word.hanzi;
-    retractLastAttempt(hanzi);
-    // Offered again while anything still stands against this attempt: one press takes back one
-    // mistake, and a stroke missed twice before it landed made two
-    if (mistakesStanding(hanzi) > 0) {
-      offerUnmistake(question);
-    } else {
-      setFeedbackActions('');
-    }
+    // Every mistake standing against this attempt, not merely the last of them: a stroke missed
+    // twice before it landed is one mistake as far as the learner saying so is concerned, and
+    // the button has done its work and goes
+    retractMistakes(question.word.hanzi);
+    setFeedbackActions('');
     saveSession();
   });
+}
+
+/** Takes the mark off every mistake standing against the attempt now being made at `hanzi` */
+function retractMistakes(hanzi: string) {
+  for (let index = practiceAttempts.length - 1; index >= attemptsBefore; index--) {
+    const attempt = practiceAttempts[index];
+    if (
+      attempt.hanzi === hanzi &&
+      (attempt.outcome === 'incorrect' || attempt.outcome === 'skipped')
+    ) {
+      practiceAttempts[index] = { ...attempt, outcome: 'retracted' };
+    }
+  }
+  showPracticeProgress();
 }
 
 /**
