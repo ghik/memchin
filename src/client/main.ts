@@ -2056,9 +2056,9 @@ function offerFail(question: PracticeQuestion) {
  * Takes the character as not written, whether or not the pad has just passed it.
  *
  * A pass the learner disowns — the stroke check's, or the recogniser's — is withdrawn rather than
- * left standing beside the failure, and the word goes back on the round's retry list. If nothing had been marked against it yet —
- * a clean attempt given up halfway, or one the pad passed — the failure is recorded as the
- * answer, since something has to stand for it in the history.
+ * left standing beside the failure, and the word goes back on the round's retry list. If nothing
+ * had been marked against it yet — a clean attempt given up halfway, or one that was passed — the
+ * failure is recorded as the answer, since something has to stand for it in the history.
  *
  * Then straight on to the next question: there is nothing to read in the answer to a character
  * that has just been given up on, and it will be back before the round is out.
