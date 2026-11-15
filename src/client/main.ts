@@ -1912,6 +1912,9 @@ function showQuestion() {
   practiceScreen.classList.toggle('inkwriting', isInkMode());
   stopWriting();
   stopInk();
+  // Nothing has been drawn for this question yet, whatever was drawn for the last one — and the
+  // last one may have been in another mode, or another session
+  lastDrawing = null;
   if (validationTimer !== null) {
     clearTimeout(validationTimer);
     validationTimer = null;
@@ -2129,7 +2132,9 @@ function formatAnswerParts(question: PracticeQuestion): { head: string; rest: st
   const head =
     `${hanzi} ${pinyin}` +
     (answerIsWritten() ? `<div class="stroke-order" data-hanzi="${word.hanzi}"></div>` : '') +
-    (lastDrawing ? `<div class="written-ink"></div>` : '');
+    // The pad is this mode's, so the writing shown back is too: the stroke-by-stroke mode draws
+    // on its own pad and has nothing of its own to show here
+    (isInkMode() && lastDrawing ? `<div class="written-ink"></div>` : '');
 
   // Everything known about the word, whichever side of it was the question: the question is no
   // longer on the screen to be read off, so an answer that leaves half of it out leaves a gap
