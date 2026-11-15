@@ -2027,15 +2027,67 @@ function recordWritingMistake(question: PracticeQuestion) {
   misdrawn.set(hanzi, (misdrawn.get(hanzi) ?? 0) + 1);
   // The tally in the progress line counts answers, and one has just been given
   showPracticeProgress();
-  setFeedbackActions(`<button class="synonym-btn" id="redraw-btn">Try again</button>`);
-  document.getElementById('redraw-btn')!.addEventListener('click', () => {
-    setFeedbackActions('');
+  offerWritingVerdicts(question, true);
+  saveSession();
+}
+
+/**
+ * The two things a learner can say about a character the pad has judged: that its last mistake
+ * was not one, and that the whole attempt is a failure whatever the pad made of it.
+ *
+ * Offered while the character is still being written, and again once it has been written, since
+ * a character can come out right and still not be one the learner would claim to know.
+ */
+function offerWritingVerdicts(question: PracticeQuestion, undoable: boolean) {
+  const undo = undoable
+    ? `<button class="synonym-btn" id="unmistake-btn">Not a mistake</button>`
+    : '';
+  setFeedbackActions(`${undo}<button class="synonym-btn" id="fail-writing-btn">Failed</button>`);
+  document.getElementById('unmistake-btn')?.addEventListener('click', () => {
+    const hanzi = question.word.hanzi;
     retractLastAttempt(hanzi);
     misdrawn.set(hanzi, Math.max(0, (misdrawn.get(hanzi) ?? 0) - 1));
-    writingQuiz?.resume();
+    // Keep the verdicts up: the stroke is still waiting to be drawn, and may be missed again
+    offerWritingVerdicts(question, false);
     saveSession();
   });
+  document.getElementById('fail-writing-btn')!.addEventListener('click', () => {
+    failWriting(question);
+  });
+}
+
+/**
+ * Takes the character as not written, whether or not the pad has just passed it.
+ *
+ * A pass the learner disowns is withdrawn rather than left standing beside the failure, and the
+ * character goes back on the round's retry list. If nothing had been marked against it yet —
+ * a clean attempt given up halfway, or one the pad passed — the failure is recorded as the
+ * answer, since something has to stand for it in the history.
+ */
+function failWriting(question: PracticeQuestion) {
+  const hanzi = question.word.hanzi;
+  if (lastAttemptOutcome(hanzi) === 'correct') {
+    retractLastAttempt(hanzi);
+  }
+  if ((misdrawn.get(hanzi) ?? 0) === 0 || lastAttemptOutcome(hanzi) === 'retracted') {
+    recordPracticeAttempt(hanzi, `${hanzi} (failed)`, 'incorrect');
+  }
+  results.delete(hanzi);
+  if (!incorrectThisRound.includes(question)) {
+    incorrectThisRound.push(question);
+  }
+  showFinalFeedback(question, 'incorrect', '✗ Failed');
   saveSession();
+}
+
+/** How the last answer recorded for `hanzi` this session ended, if there was one */
+function lastAttemptOutcome(hanzi: string): PracticeAttemptOutcome | undefined {
+  for (let index = practiceAttempts.length - 1; index >= 0; index--) {
+    if (practiceAttempts[index].hanzi === hanzi) {
+      return practiceAttempts[index].outcome;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -2056,6 +2108,8 @@ function handleWritten(question: PracticeQuestion) {
   const label =
     missed > 0 ? `✓ Written, after ${missed} mistake${missed === 1 ? '' : 's'}` : undefined;
   showFinalFeedback(question, 'correct', label);
+  // Written is not the same as known: the verdict stays open until Next
+  offerWritingVerdicts(question, false);
 }
 
 /** Puts the learner's own writing in a revealed answer, below the strokes it was aiming at */

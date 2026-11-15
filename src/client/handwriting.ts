@@ -128,24 +128,17 @@ export function restyleWriting(): void {
 export interface WritingQuiz {
   /** Takes the quiz down, for when the question goes away before it is done */
   abandon(): void;
-  /**
-   * Puts the character back at the stroke the last mistake was made on, the strokes before it
-   * standing as they were drawn. For a slip the learner wants taken back rather than paid for:
-   * what it undoes is the mistake, not the work that led up to it.
-   */
-  resume(): void;
 }
 
 /**
  * Asks for `hanzi` to be written on a blank pad. Each stroke is checked as it is drawn against the
  * one that should come next, so a stroke out of order is a miss just as a misshapen one is.
  *
- * A wrong stroke wipes the pad and asks for the character again from the beginning: there is no
- * credit in finishing a character that is already missed, and the way to learn its strokes is to
- * write them. The exception is the opening stroke, which is free — see onMistake below.
- * `onMistake` is called each time the character is started over and `onDone` once it is written in
- * full, so between them they say how many attempts it took. `onUnavailable` is called instead if
- * the character has no stroke data to check against.
+ * A wrong stroke is reported and nothing else: the strokes already down stay down and the quiz
+ * waits for that one again, so a slip near the end of a long character costs a stroke rather than
+ * the character. `onMistake` says one was made and `onDone` that the character is written in full,
+ * so between them they say how cleanly it went. `onUnavailable` is called instead if the character
+ * has no stroke data to check against.
  */
 export function startWritingQuiz(
   container: HTMLElement,
@@ -178,39 +171,27 @@ export function startWritingQuiz(
     writer.cancelQuiz();
   };
   /** Where a resume picks up: the stroke the last mistake was made on */
-  let mistakeAt = 0;
-  // Starting a quiz cancels the one running and clears the pad of the strokes drawn, which is what
-  // makes asking again a matter of asking again. The strokes up to `from` are shown rather than
-  // asked for, so the character can be taken up again part-written.
-  const ask = (from: number) => {
-    void writer.quiz({
-      quizStartStrokeNum: from,
-      onMistake: ({ strokeNum, drawnPath }) => {
-        if (cancelled) {
-          return;
-        }
-        // Two misses that are not held against the character. Neither is kept and neither starts
-        // it over: the mark simply goes and the quiz waits for that stroke again.
-        //
-        // The first stroke goes down on an empty square with nothing to place it against, so a
-        // false start there is a slip of aim rather than a character not known. And a mark too
-        // short to be a stroke was the hand resting on the screen, not an attempt at one.
-        if (strokeNum === 0 || pathLength(drawnPath.points) < MIN_STROKE_LENGTH) {
-          return;
-        }
-        mistakeAt = strokeNum;
-        handlers.onMistake();
-        ask(0);
-      },
-      onComplete: () => {
-        if (!cancelled) {
-          handlers.onDone();
-        }
-      },
-    });
-  };
-  ask(0);
-  return { abandon, resume: () => ask(mistakeAt) };
+  void writer.quiz({
+    onMistake: ({ strokeNum, drawnPath }) => {
+      if (cancelled) {
+        return;
+      }
+      // Two misses that are not reported at all. The first stroke goes down on an empty square
+      // with nothing to place it against, so a false start there is a slip of aim rather than a
+      // character not known; and a mark too short to be a stroke was the hand resting on the
+      // screen, not an attempt at one. Either way the quiz simply waits for the stroke again.
+      if (strokeNum === 0 || pathLength(drawnPath.points) < MIN_STROKE_LENGTH) {
+        return;
+      }
+      handlers.onMistake();
+    },
+    onComplete: () => {
+      if (!cancelled) {
+        handlers.onDone();
+      }
+    },
+  });
+  return { abandon };
 }
 
 /**
