@@ -2063,6 +2063,9 @@ function offerWritingVerdicts(question: PracticeQuestion, undoable: boolean) {
  * character goes back on the round's retry list. If nothing had been marked against it yet —
  * a clean attempt given up halfway, or one the pad passed — the failure is recorded as the
  * answer, since something has to stand for it in the history.
+ *
+ * Then straight on to the next question: there is nothing to read in the answer to a character
+ * that has just been given up on, and it will be back before the round is out.
  */
 function failWriting(question: PracticeQuestion) {
   const hanzi = question.word.hanzi;
@@ -2076,8 +2079,7 @@ function failWriting(question: PracticeQuestion) {
   if (!incorrectThisRound.includes(question)) {
     incorrectThisRound.push(question);
   }
-  showFinalFeedback(question, 'incorrect', '✗ Failed');
-  saveSession();
+  handleNext();
 }
 
 /** How the last answer recorded for `hanzi` this session ended, if there was one */
