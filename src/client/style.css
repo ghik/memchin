@@ -2317,6 +2317,13 @@ body.dark label.category-item.excluded input[type="checkbox"]::after {
   color: #28a745;
 }
 
+/* What the round brought in elsewhere, said plainly but not as a score */
+.result-stats .also-known {
+  color: var(--text-3);
+  font-size: 0.9em;
+  margin-top: 6px;
+}
+
 .result-stats .retry {
   color: #dc3545;
 }

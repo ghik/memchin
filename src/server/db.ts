@@ -1077,6 +1077,17 @@ export function isLearnedAsAWord(hanzi: string): boolean {
   return queryCount(`SELECT COUNT(*) as cnt ${LEARNED_AS_A_WORD} AND hanzi = ?`, [hanzi]) > 0;
 }
 
+/** The hanzi with a bucket in `mode`, character-only entries included */
+export function getLearnedInMode(mode: PracticeMode): Set<string> {
+  return new Set(
+    queryRows(
+      'SELECT hanzi FROM progress WHERE mode = ? AND bucket IS NOT NULL',
+      [mode],
+      (row) => row.hanzi as string
+    )
+  );
+}
+
 export function getLearnedHanzi(): Set<string> {
   return new Set(
     queryRows(`SELECT DISTINCT hanzi ${LEARNED_AS_A_WORD}`, [], (row) => row.hanzi as string)

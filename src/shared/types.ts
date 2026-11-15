@@ -199,6 +199,8 @@ export interface CompleteResponse {
   wordsReviewed: number;
   newWordsLearned: number;
   progress: WordProgress[];
+  /** Words that writing a character has just made answerable in Pinyin → Hanzi */
+  writableWords?: number;
 }
 
 /** Words falling due each of the next N days, split by bucket: days[day][bucket] */

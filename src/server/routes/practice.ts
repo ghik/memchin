@@ -49,6 +49,7 @@ import {
   toNumberedPinyin,
 } from '../../shared/pinyin.js';
 import { decomposeWord } from '../services/ids.js';
+import { knowWritableWords } from '../services/writable-words.js';
 import { recognizeInk } from '../services/recognize-ink.js';
 import { assessPronunciation, isSpeechAssessAvailable } from '../services/speech-assess.js';
 
@@ -377,6 +378,11 @@ router.post('/complete', (req, res) => {
     return { hanzi: r.hanzi, bucket: p?.bucket ?? 0, nextEligible: p?.nextEligible ?? '' };
   });
 
+  // Writing a character can complete a word for the mode that asks for words to be written: one
+  // whose characters are all in hand, and which is learned as a word elsewhere, has nothing left
+  // to be taught there
+  const writableWords = mode === 'handwriting' ? knowWritableWords().length : 0;
+
   recordPracticeAttempts(practiceAttemptsToStore(mode, attempts, bucketBefore));
   saveDb();
 
@@ -384,6 +390,7 @@ router.post('/complete', (req, res) => {
     wordsReviewed: results.length,
     newWordsLearned,
     progress,
+    ...(writableWords > 0 ? { writableWords } : {}),
   };
   res.json(response);
 });

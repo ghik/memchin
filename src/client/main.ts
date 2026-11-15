@@ -2565,9 +2565,17 @@ async function finishPractice() {
     const correctCount = resultArray.filter((r) => r.correctFirstTry).length;
     const incorrectCount = resultArray.length - correctCount;
 
+    // Said rather than done quietly: writing a character can mark a dozen words known in the
+    // mode that asks for words to be written, and that should not be a surprise found later
+    const alsoKnown = response.writableWords
+      ? `<p class="also-known">+ ${response.writableWords} word${
+          response.writableWords === 1 ? '' : 's'
+        } you can now write, marked known in ${MODE_LABELS.pinyin2hanzi}</p>`
+      : '';
     resultStatsDiv.innerHTML = `
       <p class="success">✓ ${correctCount} correct on first try</p>
       <p class="retry">✗ ${incorrectCount} needed retry</p>
+      ${alsoKnown}
     `;
 
     // Show all practiced words with attempt info
