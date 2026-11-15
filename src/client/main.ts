@@ -2027,30 +2027,32 @@ function recordWritingMistake(question: PracticeQuestion) {
   misdrawn.set(hanzi, (misdrawn.get(hanzi) ?? 0) + 1);
   // The tally in the progress line counts answers, and one has just been given
   showPracticeProgress();
-  offerWritingVerdicts(question, true);
+  offerUnmistake(question);
   saveSession();
 }
 
 /**
- * The two things a learner can say about a character the pad has judged: that its last mistake
- * was not one, and that the whole attempt is a failure whatever the pad made of it.
- *
- * Offered while the character is still being written, and again once it has been written, since
- * a character can come out right and still not be one the learner would claim to know.
+ * Offered as a character is being written, for a stroke the check was wrong about: the mistake
+ * comes off the tally and off the word, and the stroke is still there to be drawn.
  */
-function offerWritingVerdicts(question: PracticeQuestion, undoable: boolean) {
-  const undo = undoable
-    ? `<button class="synonym-btn" id="unmistake-btn">Not a mistake</button>`
-    : '';
-  setFeedbackActions(`${undo}<button class="synonym-btn" id="fail-writing-btn">Failed</button>`);
-  document.getElementById('unmistake-btn')?.addEventListener('click', () => {
+function offerUnmistake(question: PracticeQuestion) {
+  setFeedbackActions(`<button class="synonym-btn" id="unmistake-btn">Not a mistake</button>`);
+  document.getElementById('unmistake-btn')!.addEventListener('click', () => {
     const hanzi = question.word.hanzi;
     retractLastAttempt(hanzi);
     misdrawn.set(hanzi, Math.max(0, (misdrawn.get(hanzi) ?? 0) - 1));
-    // Keep the verdicts up: the stroke is still waiting to be drawn, and may be missed again
-    offerWritingVerdicts(question, false);
+    // Nothing left to take back until the next miss, which will offer this again
+    setFeedbackActions('');
     saveSession();
   });
+}
+
+/**
+ * Offered once the pad has passed the character, because written is not the same as known: a
+ * character can come out right and still not be one the learner would claim.
+ */
+function offerFail(question: PracticeQuestion) {
+  setFeedbackActions(`<button class="synonym-btn" id="fail-writing-btn">Failed</button>`);
   document.getElementById('fail-writing-btn')!.addEventListener('click', () => {
     failWriting(question);
   });
@@ -2111,7 +2113,7 @@ function handleWritten(question: PracticeQuestion) {
     missed > 0 ? `✓ Written, after ${missed} mistake${missed === 1 ? '' : 's'}` : undefined;
   showFinalFeedback(question, 'correct', label);
   // Written is not the same as known: the verdict stays open until Next
-  offerWritingVerdicts(question, false);
+  offerFail(question);
 }
 
 /** Puts the learner's own writing in a revealed answer, below the strokes it was aiming at */
