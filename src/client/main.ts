@@ -2041,8 +2041,9 @@ function offerUnmistake(question: PracticeQuestion) {
 }
 
 /**
- * Offered once the pad has passed the character, because written is not the same as known: a
- * character can come out right and still not be one the learner would claim.
+ * Offered once a written answer has been passed — by the stroke check, or by the recogniser
+ * reading the pad — because written is not the same as known: a word can come out right, or be
+ * read as right, and still not be one the learner would claim.
  */
 function offerFail(question: PracticeQuestion) {
   setFeedbackActions(`<button class="synonym-btn" id="fail-writing-btn">Failed</button>`);
@@ -2054,8 +2055,8 @@ function offerFail(question: PracticeQuestion) {
 /**
  * Takes the character as not written, whether or not the pad has just passed it.
  *
- * A pass the learner disowns is withdrawn rather than left standing beside the failure, and the
- * character goes back on the round's retry list. If nothing had been marked against it yet —
+ * A pass the learner disowns — the stroke check's, or the recogniser's — is withdrawn rather than
+ * left standing beside the failure, and the word goes back on the round's retry list. If nothing had been marked against it yet —
  * a clean attempt given up halfway, or one the pad passed — the failure is recorded as the
  * answer, since something has to stand for it in the history.
  *
@@ -2532,6 +2533,10 @@ async function handleSubmit() {
     // What the drawing was read as, so a misreading can be told from a wrong answer
     const misread = isInkMode() && !response.correct ? `✗ Read as ${answer}` : undefined;
     showFinalFeedback(question, response.correct ? 'correct' : 'incorrect', misread);
+    // A reading the recogniser passed is the learner's to disown; one it failed needs no help
+    if (isInkMode() && response.correct) {
+      offerFail(question);
+    }
   } catch (error) {
     alert(error instanceof Error ? error.message : 'Failed to submit answer');
   } finally {
