@@ -566,8 +566,6 @@ let practiceAttempts: PracticeAttemptReport[] = [];
  * serves better than asking twice in a row.
  */
 let redrawCurrent = false;
-/** How many times each character has been missed before it was finally drawn */
-let misdrawn: Map<string, number> = new Map();
 let submitBlocked = false;
 let nextBlocked = false;
 let nextBlockedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -662,7 +660,6 @@ function saveSession() {
       roundNumber,
       practiceAttempts,
       redrawCurrent,
-      misdrawn: [...misdrawn.entries()],
     })
   );
   updateNavProgress();
@@ -689,7 +686,6 @@ function restoreSession(): boolean {
     roundNumber = data.roundNumber;
     practiceAttempts = data.practiceAttempts ?? [];
     redrawCurrent = data.redrawCurrent ?? false;
-    misdrawn = new Map(data.misdrawn ?? []);
     showScreen(practiceScreen);
     showQuestion();
     return true;
@@ -1361,7 +1357,6 @@ async function handleStart(
     newWords.clear();
     practiceAttempts = [];
     redrawCurrent = false;
-    misdrawn.clear();
 
     closePreview();
     closeBrowse();
@@ -2024,7 +2019,6 @@ function startWriting(question: PracticeQuestion) {
 function recordWritingMistake(question: PracticeQuestion) {
   const hanzi = question.word.hanzi;
   recordPracticeAttempt(hanzi, `${hanzi} (wrong stroke)`, 'incorrect');
-  misdrawn.set(hanzi, (misdrawn.get(hanzi) ?? 0) + 1);
   // The tally in the progress line counts answers, and one has just been given
   showPracticeProgress();
   offerUnmistake(question);
@@ -2040,7 +2034,6 @@ function offerUnmistake(question: PracticeQuestion) {
   document.getElementById('unmistake-btn')!.addEventListener('click', () => {
     const hanzi = question.word.hanzi;
     retractLastAttempt(hanzi);
-    misdrawn.set(hanzi, Math.max(0, (misdrawn.get(hanzi) ?? 0) - 1));
     // Nothing left to take back until the next miss, which will offer this again
     setFeedbackActions('');
     saveSession();
@@ -2074,7 +2067,7 @@ function failWriting(question: PracticeQuestion) {
   if (lastAttemptOutcome(hanzi) === 'correct') {
     retractLastAttempt(hanzi);
   }
-  if ((misdrawn.get(hanzi) ?? 0) === 0 || lastAttemptOutcome(hanzi) === 'retracted') {
+  if (mistakesStanding(hanzi) === 0 || lastAttemptOutcome(hanzi) === 'retracted') {
     recordPracticeAttempt(hanzi, `${hanzi} (failed)`, 'incorrect');
   }
   results.delete(hanzi);
@@ -2082,6 +2075,22 @@ function failWriting(question: PracticeQuestion) {
     incorrectThisRound.push(question);
   }
   handleNext();
+}
+
+/**
+ * How many mistakes stand against `hanzi` this session.
+ *
+ * Counted from the answers on record rather than kept alongside them, so that taking one back
+ * takes it off here too: a tally of its own went out of step with the retractions, and a
+ * character cleared of a mistake was still being told it had made one.
+ *
+ * A skip counts, as it does in the progress line: not knowing the character is a kind of miss.
+ */
+function mistakesStanding(hanzi: string): number {
+  return practiceAttempts.filter(
+    (attempt) =>
+      attempt.hanzi === hanzi && (attempt.outcome === 'incorrect' || attempt.outcome === 'skipped')
+  ).length;
 }
 
 /** How the last answer recorded for `hanzi` this session ended, if there was one */
@@ -2101,7 +2110,7 @@ function lastAttemptOutcome(hanzi: string): PracticeAttemptOutcome | undefined {
  */
 function handleWritten(question: PracticeQuestion) {
   const hanzi = question.word.hanzi;
-  const missed = misdrawn.get(hanzi) ?? 0;
+  const missed = mistakesStanding(hanzi);
   recordPracticeAttempt(hanzi, hanzi, 'correct');
   // The round each word was got right in is how the session scores itself, so a character that
   // took three goes is recorded as though it had taken three rounds — otherwise the attempts the
@@ -2564,8 +2573,8 @@ function handleSkip() {
   recordPracticeAttempt(hanzi, '', 'skipped');
   if (currentMode === 'handwriting') {
     // Not knowing a character is a reason to look at its strokes and write it, not a reason to
-    // put it off to another round, so a skip is counted and asked for again like a miss
-    misdrawn.set(hanzi, (misdrawn.get(hanzi) ?? 0) + 1);
+    // put it off to another round, so it is asked for again like a miss — and counted as one,
+    // the skip being on record as an answer
     redrawCurrent = true;
   } else {
     incorrectThisRound.push(question);
