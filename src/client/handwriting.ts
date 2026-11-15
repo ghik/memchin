@@ -170,7 +170,6 @@ export function startWritingQuiz(
     live.delete(writer);
     writer.cancelQuiz();
   };
-  /** Where a resume picks up: the stroke the last mistake was made on */
   void writer.quiz({
     onMistake: ({ strokeNum, drawnPath }) => {
       if (cancelled) {
