@@ -60,6 +60,21 @@ export function shiftOutOfTheNight(date: Date): Date {
   return shifted;
 }
 
+/**
+ * Where an answer leaves a word that was in `bucket`.
+ *
+ * Right moves it up one, and the top bucket is as far as up goes. Wrong sends it back to the
+ * first interval rather than to no interval at all: a word that had got somewhere is not a word
+ * never seen before, and being asked again this instant is the schedule for one that is. Only a
+ * word that had got nowhere — the first bucket or none — starts again from the beginning.
+ */
+export function nextBucket(bucket: number, correct: boolean): number {
+  if (correct) {
+    return Math.min(bucket + 1, MAX_BUCKET);
+  }
+  return bucket > 1 ? 1 : 0;
+}
+
 export function calculateNextEligible(bucket: number): string {
   const delayMinutes = BUCKET_DELAYS_MINUTES[Math.min(bucket, MAX_BUCKET)];
   return toStamp(shiftOutOfTheNight(new Date(Date.now() + spreadDelay(delayMinutes) * 60 * 1000)));
@@ -86,13 +101,6 @@ export function updateProgress(
     return;
   }
 
-  let newBucket: number;
-  if (correct) {
-    newBucket = Math.min(currentBucket + 1, MAX_BUCKET);
-  } else {
-    newBucket = 0;
-  }
-
-  const nextEligible = calculateNextEligible(newBucket);
-  upsertProgress(hanzi, mode, newBucket, nextEligible, characterMode);
+  const bucket = nextBucket(currentBucket, correct);
+  upsertProgress(hanzi, mode, bucket, calculateNextEligible(bucket), characterMode);
 }

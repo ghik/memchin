@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MAX_BUCKET, calculateNextEligible, shiftOutOfTheNight } from './srs.js';
+import { MAX_BUCKET, calculateNextEligible, nextBucket, shiftOutOfTheNight } from './srs.js';
 import { fromStamp, toStamp } from '../../shared/time.js';
 
 /** Built from local-time parts, since the night window is expressed in local time */
@@ -42,6 +42,25 @@ describe('stamps', () => {
     const date = new Date('2026-08-21T10:52:54.000Z');
     expect(toStamp(date)).toBe('2026-08-21 10:52:54');
     expect(fromStamp('2026-08-21 10:52:54').toISOString()).toBe(date.toISOString());
+  });
+});
+
+describe('nextBucket', () => {
+  it('moves up one for a right answer, and no further than the top', () => {
+    expect(nextBucket(0, true)).toBe(1);
+    expect(nextBucket(5, true)).toBe(6);
+    expect(nextBucket(MAX_BUCKET, true)).toBe(MAX_BUCKET);
+  });
+
+  it('sends a word that had got somewhere back to the first interval, not to none', () => {
+    expect(nextBucket(2, false)).toBe(1);
+    expect(nextBucket(9, false)).toBe(1);
+    expect(nextBucket(MAX_BUCKET, false)).toBe(1);
+  });
+
+  it('starts a word that had got nowhere from the beginning', () => {
+    expect(nextBucket(0, false)).toBe(0);
+    expect(nextBucket(1, false)).toBe(0);
   });
 });
 
