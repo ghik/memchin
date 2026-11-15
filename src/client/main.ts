@@ -566,6 +566,14 @@ let practiceAttempts: PracticeAttemptReport[] = [];
  * is asked for straight away — and again after the round, like any missed answer anywhere else.
  */
 let redrawCurrent = false;
+/**
+ * Where the answers to the question now on screen start in the record.
+ *
+ * What is being asked about a character is this attempt at it, not the session: one missed in an
+ * early round and written cleanly later has made no mistake this time round, and counting the old
+ * one would keep it on the retry list for ever.
+ */
+let attemptsBefore = 0;
 let submitBlocked = false;
 let nextBlocked = false;
 let nextBlockedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1888,6 +1896,7 @@ function showPracticeProgress() {
 function showQuestion() {
   const question = questions[currentIndex];
   const word = question.word;
+  attemptsBefore = practiceAttempts.length;
   showPracticeProgress();
   renderPrompt(question);
 
@@ -2034,8 +2043,13 @@ function offerUnmistake(question: PracticeQuestion) {
   document.getElementById('unmistake-btn')!.addEventListener('click', () => {
     const hanzi = question.word.hanzi;
     retractLastAttempt(hanzi);
-    // Nothing left to take back until the next miss, which will offer this again
-    setFeedbackActions('');
+    // Offered again while anything still stands against this attempt: one press takes back one
+    // mistake, and a stroke missed twice before it landed made two
+    if (mistakesStanding(hanzi) > 0) {
+      offerUnmistake(question);
+    } else {
+      setFeedbackActions('');
+    }
     saveSession();
   });
 }
@@ -2079,7 +2093,7 @@ function failWriting(question: PracticeQuestion) {
 }
 
 /**
- * How many mistakes stand against `hanzi` this session.
+ * How many mistakes stand against `hanzi` in the attempt now being made at it.
  *
  * Counted from the answers on record rather than kept alongside them, so that taking one back
  * takes it off here too: a tally of its own went out of step with the retractions, and a
@@ -2088,10 +2102,13 @@ function failWriting(question: PracticeQuestion) {
  * A skip counts, as it does in the progress line: not knowing the character is a kind of miss.
  */
 function mistakesStanding(hanzi: string): number {
-  return practiceAttempts.filter(
-    (attempt) =>
-      attempt.hanzi === hanzi && (attempt.outcome === 'incorrect' || attempt.outcome === 'skipped')
-  ).length;
+  return practiceAttempts
+    .slice(attemptsBefore)
+    .filter(
+      (attempt) =>
+        attempt.hanzi === hanzi &&
+        (attempt.outcome === 'incorrect' || attempt.outcome === 'skipped')
+    ).length;
 }
 
 /** How the last answer recorded for `hanzi` this session ended, if there was one */
