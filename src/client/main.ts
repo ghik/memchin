@@ -567,13 +567,15 @@ let practiceAttempts: PracticeAttemptReport[] = [];
  */
 let redrawCurrent = false;
 /**
- * Where the answers to the question now on screen start in the record.
+ * Where this round's answers start in the record.
  *
- * What is being asked about a character is this attempt at it, not the session: one missed in an
- * early round and written cleanly later has made no mistake this time round, and counting the old
- * one would keep it on the retry list for ever.
+ * What is held against a character is what it has cost this round, not what it cost the session:
+ * one missed early and written cleanly in the correction round has made no mistake that time, and
+ * counting the old one would keep it on the retry list for ever. The round is the right span and
+ * the question is not — a character skipped and then asked for again on the spot has still been
+ * missed once, and that has to survive the pad going up again.
  */
-let attemptsBefore = 0;
+let roundStartedAt = 0;
 let submitBlocked = false;
 let nextBlocked = false;
 let nextBlockedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -667,6 +669,7 @@ function saveSession() {
       incorrectThisRound,
       roundNumber,
       practiceAttempts,
+      roundStartedAt,
       redrawCurrent,
     })
   );
@@ -693,6 +696,7 @@ function restoreSession(): boolean {
     incorrectThisRound = data.incorrectThisRound;
     roundNumber = data.roundNumber;
     practiceAttempts = data.practiceAttempts ?? [];
+    roundStartedAt = data.roundStartedAt ?? 0;
     redrawCurrent = data.redrawCurrent ?? false;
     showScreen(practiceScreen);
     showQuestion();
@@ -1364,6 +1368,7 @@ async function handleStart(
     roundNumber = 1;
     newWords.clear();
     practiceAttempts = [];
+    roundStartedAt = 0;
     redrawCurrent = false;
 
     closePreview();
@@ -1896,7 +1901,6 @@ function showPracticeProgress() {
 function showQuestion() {
   const question = questions[currentIndex];
   const word = question.word;
-  attemptsBefore = practiceAttempts.length;
   showPracticeProgress();
   renderPrompt(question);
 
@@ -2052,7 +2056,7 @@ function offerUnmistake(question: PracticeQuestion) {
 
 /** Takes the mark off every mistake standing against the attempt now being made at `hanzi` */
 function retractMistakes(hanzi: string) {
-  for (let index = practiceAttempts.length - 1; index >= attemptsBefore; index--) {
+  for (let index = practiceAttempts.length - 1; index >= roundStartedAt; index--) {
     const attempt = practiceAttempts[index];
     if (
       attempt.hanzi === hanzi &&
@@ -2113,7 +2117,7 @@ function failWriting(question: PracticeQuestion) {
  */
 function mistakesStanding(hanzi: string): number {
   return practiceAttempts
-    .slice(attemptsBefore)
+    .slice(roundStartedAt)
     .filter(
       (attempt) =>
         attempt.hanzi === hanzi &&
@@ -2632,6 +2636,7 @@ function handleNext() {
       questions = shuffle(incorrectThisRound);
       incorrectThisRound = [];
       roundNumber++;
+      roundStartedAt = practiceAttempts.length;
       currentIndex = 0;
       showQuestion();
       saveSession();
