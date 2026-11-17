@@ -29,7 +29,7 @@ export const MAX_BUCKET = BUCKET_DELAYS_MINUTES.length - 1;
 export const REVIEW_SPREAD = 0.5;
 
 /** Nothing should come due between these hours, local time */
-const NIGHT_START_HOUR = 0;
+const NIGHT_START_HOUR = 1;
 const NIGHT_END_HOUR = 4;
 const NIGHT_SHIFT_HOURS = 5;
 

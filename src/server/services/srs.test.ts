@@ -8,25 +8,22 @@ function at(hour: number, minute = 0): Date {
 }
 
 describe('shiftOutOfTheNight', () => {
-  it('leaves waking hours alone, the late evening included', () => {
-    for (const hour of [4, 9, 12, 18, 22, 23]) {
+  it('leaves waking hours alone, midnight and the late evening included', () => {
+    for (const hour of [0, 4, 9, 12, 18, 22, 23]) {
       expect(shiftOutOfTheNight(at(hour)).getTime()).toBe(at(hour).getTime());
     }
   });
 
-  it('moves midnight into the morning, keeping the minutes', () => {
-    expect(shiftOutOfTheNight(at(0, 30)).getHours()).toBe(5);
-    expect(shiftOutOfTheNight(at(0, 30)).getMinutes()).toBe(30);
-  });
-
-  it('moves the small hours into the morning', () => {
-    expect(shiftOutOfTheNight(at(1)).getHours()).toBe(6);
+  it('moves the small hours into the morning, keeping the minutes', () => {
+    expect(shiftOutOfTheNight(at(1, 30)).getHours()).toBe(6);
+    expect(shiftOutOfTheNight(at(1, 30)).getMinutes()).toBe(30);
     expect(shiftOutOfTheNight(at(3, 59)).getHours()).toBe(8);
   });
 
   it('never returns a time inside the window', () => {
     for (let hour = 0; hour < 24; hour++) {
-      expect(shiftOutOfTheNight(at(hour)).getHours()).toBeGreaterThanOrEqual(4);
+      const shifted = shiftOutOfTheNight(at(hour)).getHours();
+      expect(shifted < 1 || shifted >= 4, `${hour} landed at ${shifted}`).toBe(true);
     }
   });
 
@@ -68,7 +65,8 @@ describe('calculateNextEligible', () => {
   it('never schedules into the night, whichever bucket', () => {
     for (let bucket = 0; bucket <= MAX_BUCKET; bucket++) {
       for (let run = 0; run < 20; run++) {
-        expect(fromStamp(calculateNextEligible(bucket)).getHours()).toBeGreaterThanOrEqual(4);
+        const hour = fromStamp(calculateNextEligible(bucket)).getHours();
+        expect(hour < 1 || hour >= 4, `bucket ${bucket} landed at ${hour}`).toBe(true);
       }
     }
   });
