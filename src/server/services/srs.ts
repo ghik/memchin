@@ -31,7 +31,16 @@ export const REVIEW_SPREAD = 0.5;
 /** Nothing should come due between these hours, local time */
 const NIGHT_START_HOUR = 1;
 const NIGHT_END_HOUR = 6;
-const NIGHT_SHIFT_HOURS = 5;
+
+/**
+ * How far a review inside the window is carried.
+ *
+ * The width of the window, which is the least that clears it — and not a figure of its own, which
+ * would be a third number to keep in step with the two above. Carried rather than clamped to the
+ * hour the window ends on: that would bring every review the night touches due on the same minute,
+ * where this keeps the minutes they had and lands them across the morning in the same order.
+ */
+const NIGHT_SHIFT_HOURS = NIGHT_END_HOUR - NIGHT_START_HOUR;
 
 /**
  * The window does not wrap midnight as it stands, but it used to and may again, so both shapes
@@ -48,10 +57,10 @@ function isNight(date: Date): boolean {
  * Moves a time that lands in the night past it, so nothing falls due while the learner is
  * asleep and greets them as a backlog in the morning.
  *
- * The shift is as wide as the window, which clears it in one pass: the window ends on the hour it
- * names, so a time at its start lands exactly outside. The loop is for the clocks going back,
- * where the elapsed hours advance the local clock by one fewer and can leave a time still inside.
- * Each pass moves absolute time forward, so it always terminates.
+ * One pass clears it: the window ends on the hour it names, so a time at its start lands exactly
+ * outside. The loop is for the clocks going back, where the elapsed hours advance the local clock
+ * by one fewer and can leave a time still inside. Each pass moves absolute time forward, so it
+ * always terminates.
  */
 export function shiftOutOfTheNight(date: Date): Date {
   const shifted = new Date(date);
