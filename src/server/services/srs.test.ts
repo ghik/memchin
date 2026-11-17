@@ -9,7 +9,7 @@ function at(hour: number, minute = 0): Date {
 
 describe('shiftOutOfTheNight', () => {
   it('leaves waking hours alone, midnight and the late evening included', () => {
-    for (const hour of [0, 4, 9, 12, 18, 22, 23]) {
+    for (const hour of [0, 6, 9, 12, 18, 22, 23]) {
       expect(shiftOutOfTheNight(at(hour)).getTime()).toBe(at(hour).getTime());
     }
   });
@@ -23,7 +23,7 @@ describe('shiftOutOfTheNight', () => {
   it('never returns a time inside the window', () => {
     for (let hour = 0; hour < 24; hour++) {
       const shifted = shiftOutOfTheNight(at(hour)).getHours();
-      expect(shifted < 1 || shifted >= 4, `${hour} landed at ${shifted}`).toBe(true);
+      expect(shifted < 1 || shifted >= 6, `${hour} landed at ${shifted}`).toBe(true);
     }
   });
 
@@ -66,7 +66,7 @@ describe('calculateNextEligible', () => {
     for (let bucket = 0; bucket <= MAX_BUCKET; bucket++) {
       for (let run = 0; run < 20; run++) {
         const hour = fromStamp(calculateNextEligible(bucket)).getHours();
-        expect(hour < 1 || hour >= 4, `bucket ${bucket} landed at ${hour}`).toBe(true);
+        expect(hour < 1 || hour >= 6, `bucket ${bucket} landed at ${hour}`).toBe(true);
       }
     }
   });
