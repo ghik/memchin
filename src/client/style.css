@@ -1366,9 +1366,10 @@ body.dark .preview-queued {
   /*
    * Thinner than the brush on the stroke-order pad, where one character fills a square of its
    * own: here a whole word shares the strip, so a character is drawn smaller and a wide stroke
-   * closes up its gaps — which is also what the recogniser reads it by.
+   * closes up its gaps — which is also what the recogniser reads it by, and what the answer
+   * shows back at a fraction of the size.
    */
-  stroke-width: 4;
+  stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
