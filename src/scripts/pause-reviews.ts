@@ -1,25 +1,22 @@
 /**
- * Puts the whole schedule off by however long you are away.
+ * Lays the backlog of an absence over the days to come, every mode at once.
  *
- * Nothing in the deck moves while it is not being practised, so a fortnight away turns into a
- * fortnight of reviews all waiting at once on the day you come back — the schedule's work for two
- * weeks, arriving as a wall. Carrying each of those dates forward by the length of the absence
- * keeps the spacing the words had earned: one due the day after you leave comes due the day after
- * you return, rather than the moment you open the deck.
+ * Nothing in the deck moves while it is not being practised, so a fortnight away is a fortnight
+ * of reviews all waiting at once on the day you come back — the schedule's work for two weeks,
+ * arriving as a wall. Carrying each of those dates forward by the length of the absence lays that
+ * work over the fortnight to come, longest-waiting first: a word that came due the day after you
+ * left is asked tomorrow, one that came due yesterday in a fortnight.
  *
- * Only what falls inside the absence moves. A review already overdue is waiting now and will be
- * waiting then, and one due after you are back was never displaced — a fortnight away says
- * nothing about a word due in May. What was due during the fortnight is replayed over the
- * fortnight that follows your return, in the order and spacing it had.
+ * Run on return, so there is nothing to remember on the way out. Anything already late before the
+ * absence is left where it is, and so is anything not yet due: neither was displaced by being
+ * away. The mode cards do the same thing one at a time, through the Pause button on each.
  *
- *   npm run pause-reviews -- --days 14 --in 3 --dry-run    what would move, writing nothing
- *   npm run pause-reviews -- --days 14 --in 3
- *
- * `--in` is how many hours from now the absence starts, for a deck still being practised today.
+ *   npm run pause-reviews -- --days 14 --dry-run    what would move, writing nothing
+ *   npm run pause-reviews -- --days 14
  */
 import { getDb, initDb, saveDb } from '../server/db.js';
-import { shiftOutOfTheNight } from '../server/services/srs.js';
-import { fromStamp, toStamp } from '../shared/time.js';
+import { putOffBy } from '../server/services/srs.js';
+import { toStamp } from '../shared/time.js';
 import { refuseWhileServerRunning } from './app-server.js';
 
 interface Row {
@@ -28,7 +25,7 @@ interface Row {
   nextEligible: string;
 }
 
-/** The reviews falling due while you are away, which are the ones the absence displaces */
+/** The reviews that fell due while you were away, which are the ones the absence displaced */
 function duringAbsence(from: Date, until: Date): Row[] {
   const stmt = getDb().prepare(
     `SELECT hanzi, mode, next_eligible FROM progress
@@ -59,7 +56,6 @@ async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');
   const days = parseNumber(args, '--days', 14, 365);
-  const startsIn = parseNumber(args, '--in', 0, 24 * 7);
   if (days < 1) {
     console.error('--days must be at least 1');
     process.exit(1);
@@ -69,26 +65,19 @@ async function main() {
   }
   await initDb();
 
-  const leaving = new Date(Date.now() + startsIn * 60 * 60 * 1000);
-  const returning = new Date(leaving.getTime() + days * 24 * 60 * 60 * 1000);
-  console.log(`Away from ${toStamp(leaving)} to ${toStamp(returning)}, UTC as the deck keeps it.`);
+  const back = new Date();
+  const left = new Date(back.getTime() - days * 24 * 60 * 60 * 1000);
+  console.log(`Away from ${toStamp(left)} to ${toStamp(back)}, UTC as the deck keeps it.`);
 
-  const rows = duringAbsence(leaving, returning);
-  const moves = rows.map((row) => ({
-    row,
-    to: toStamp(
-      shiftOutOfTheNight(
-        new Date(fromStamp(row.nextEligible).getTime() + days * 24 * 60 * 60 * 1000)
-      )
-    ),
-  }));
+  const rows = duringAbsence(left, back);
+  const moves = rows.map((row) => ({ row, to: putOffBy(row.nextEligible, days) }));
 
   const byMode = new Map<string, number>();
   for (const { row } of moves) {
     byMode.set(row.mode, (byMode.get(row.mode) ?? 0) + 1);
   }
   console.log(
-    `${moves.length} reviews fall due while you are away, to be put off by ${days} days:`
+    `${moves.length} reviews fell due while you were away, to be put off by ${days} days:`
   );
   for (const [mode, count] of [...byMode].sort()) {
     console.log(`  ${mode}: ${count}`);
@@ -100,11 +89,9 @@ async function main() {
     );
   }
   const counted = (sql: string) => getDb().exec(sql)[0]?.values[0][0];
-  const overdue = counted("SELECT COUNT(*) FROM progress WHERE next_eligible <= datetime('now')");
-  const later = counted(
-    `SELECT COUNT(*) FROM progress WHERE next_eligible >= '${toStamp(returning)}'`
-  );
-  console.log(`${overdue} already overdue and ${later} due after you are back: both left alone.`);
+  const older = counted(`SELECT COUNT(*) FROM progress WHERE next_eligible < '${toStamp(left)}'`);
+  const ahead = counted("SELECT COUNT(*) FROM progress WHERE next_eligible >= datetime('now')");
+  console.log(`${older} late before you left and ${ahead} not yet due: both left alone.`);
 
   if (moves.length === 0 || dryRun) {
     console.log(dryRun ? '\nDry run, nothing written.' : '');

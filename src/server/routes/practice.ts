@@ -30,6 +30,7 @@ import {
   getUnqueuedWordsCount,
   getWordByHanzi,
   getWordsForReview,
+  putOffReviews,
   incrementAnswerCounts,
   recordPracticeAttempts,
   getWordsWithSameEnglish,
@@ -536,6 +537,33 @@ router.get('/forecast', (req, res) => {
       days
     ),
   });
+});
+
+/** Puts off what this card is waiting on, for a learner going away */
+router.post('/pause', (req, res) => {
+  const { mode, characterMode, categories, excludedCategories, days } = (req.body ?? {}) as {
+    mode: PracticeMode;
+    characterMode?: boolean;
+    categories?: string[];
+    excludedCategories?: string[];
+    days?: number;
+  };
+
+  if (!mode || !PRACTICE_MODES.includes(mode)) {
+    return res.status(400).json({ error: 'Valid mode is required' });
+  }
+  if (!Number.isInteger(days) || (days as number) < 1 || (days as number) > 365) {
+    return res.status(400).json({ error: 'days must be a whole number between 1 and 365' });
+  }
+
+  const moved = putOffReviews(
+    mode,
+    categories ?? [],
+    excludedCategories ?? [],
+    characterMode ?? false,
+    days as number
+  );
+  res.json({ moved });
 });
 
 router.get('/due-count', (req, res) => {

@@ -123,6 +123,26 @@ export function submitAnswer(
   return apiPost('/practice/answer', { mode, hanzi, answer });
 }
 
+/**
+ * Puts off what this card is waiting on by `days`, for going away: reviews falling due inside
+ * that span are carried past it. Says how many moved.
+ */
+export function pauseReviews(
+  mode: PracticeMode,
+  characterMode: boolean,
+  categories: string[],
+  excludedCategories: string[],
+  days: number
+): Promise<{ moved: number }> {
+  return apiPost('/practice/pause', {
+    mode,
+    characterMode,
+    categories,
+    excludedCategories,
+    days,
+  });
+}
+
 /** What the handwriting says, best guess at the whole word first */
 export function recognizeInk(ink: Ink): Promise<RecognizeInkResponse> {
   return apiPost('/practice/recognize', { ink });

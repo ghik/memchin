@@ -15,7 +15,7 @@ import type {
 } from '../shared/types.js';
 import { toStamp } from '../shared/time.js';
 import { normalizeSentence } from '../shared/sentence-match.js';
-import { MAX_BUCKET } from './services/srs.js';
+import { MAX_BUCKET, putOffBy } from './services/srs.js';
 import {
   splitPinyin,
   stripTones,
@@ -1045,6 +1045,48 @@ export function getDueForecast(
     }
   }
   return forecast;
+}
+
+/**
+ * Carries forward every review this card fell due for over the last `days` days, by that many
+ * days, and says how many moved.
+ *
+ * For coming back: nothing in the deck moves while it is not being practised, so a fortnight away
+ * is a fortnight of reviews all waiting at once on the day of return. This takes that backlog and
+ * lays it over the fortnight to come, longest-waiting first — a word that came due the day after
+ * leaving is asked tomorrow, one that came due yesterday in a fortnight. Done on return rather
+ * than before leaving, so there is nothing to remember on the way out.
+ *
+ * Anything that was already late before the absence is left where it is, and so is anything not
+ * yet due: neither was displaced by being away.
+ */
+export function putOffReviews(
+  mode: PracticeMode,
+  categories: string[],
+  excludedCategories: string[],
+  characterMode: boolean,
+  days: number
+): number {
+  const f = getWordFilters(mode, categories, excludedCategories, characterMode);
+  const due = queryRows(
+    `SELECT p.hanzi, p.next_eligible FROM words w JOIN progress p ON w.hanzi = p.hanzi
+     WHERE p.mode = ? AND p.next_eligible IS NOT NULL
+       AND p.next_eligible >= datetime('now', '-' || ? || ' days')
+       AND p.next_eligible < datetime('now') ${f.wordFilter}`,
+    [mode, days, ...categories, ...excludedCategories],
+    (row) => ({ hanzi: row.hanzi as string, nextEligible: row.next_eligible as string })
+  );
+  for (const row of due) {
+    db.run('UPDATE progress SET next_eligible = ? WHERE hanzi = ? AND mode = ?', [
+      putOffBy(row.nextEligible, days),
+      row.hanzi,
+      mode,
+    ]);
+  }
+  if (due.length > 0) {
+    saveDb();
+  }
+  return due.length;
 }
 
 export function getDueCount(

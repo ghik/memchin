@@ -85,6 +85,12 @@ export function nextBucket(bucket: number, correct: boolean): number {
   return bucket > 1 ? 1 : 0;
 }
 
+/** `stamp` carried forward by `days`, kept out of the quiet window as any new date is */
+export function putOffBy(stamp: string, days: number): string {
+  const due = new Date(fromStamp(stamp).getTime() + days * 24 * 60 * 60 * 1000);
+  return toStamp(shiftOutOfTheNight(due));
+}
+
 export function calculateNextEligible(bucket: number): string {
   const delayMinutes = BUCKET_DELAYS_MINUTES[Math.min(bucket, MAX_BUCKET)];
   return toStamp(shiftOutOfTheNight(new Date(Date.now() + spreadDelay(delayMinutes) * 60 * 1000)));

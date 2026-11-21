@@ -60,6 +60,7 @@ import {
   makeProgressWordMode,
   pickNewWords,
   previewNewWords,
+  pauseReviews,
   queueWords,
   recognizeInk,
   recordSentenceAttempt,
@@ -872,6 +873,37 @@ function sortCategoryList() {
 }
 
 // Load stats on start
+/**
+ * Lays the backlog of an absence over the days to come, for a learner just back.
+ *
+ * Asked about first, because it moves thousands of dates at once and is not the sort of thing to
+ * do on a mis-click; what it moved is reported, and the card's due count drops with it.
+ */
+async function pauseCard(mode: PracticeMode, charMode: boolean, btn: HTMLButtonElement) {
+  const box = btn.parentElement?.querySelector<HTMLInputElement>('.mode-pause-days');
+  const days = Number(box?.value ?? 14);
+  if (!Number.isInteger(days) || days < 1 || days > 365) {
+    alert('Days away must be a whole number between 1 and 365.');
+    return;
+  }
+  const what = `${MODE_LABELS[mode] ?? mode} (${charMode ? 'characters' : 'words'})`;
+  const asked =
+    `Away for ${days} days? Every ${what} review that fell due in that time is put off by ` +
+    `${days} days, which lays it over the days to come, longest-waiting first.`;
+  if (!confirm(asked)) {
+    return;
+  }
+  try {
+    const result = await withButtonBusy(btn, 'Pausing…', () =>
+      pauseReviews(mode, charMode, [...selectedCategories], [...excludedCategories], days)
+    );
+    await loadStats();
+    alert(`${result?.moved ?? 0} ${what} reviews spread over the next ${days} days.`);
+  } catch (error) {
+    alert(error instanceof Error ? error.message : 'Could not put the reviews off');
+  }
+}
+
 async function loadStats() {
   try {
     const [allStats, totalWords, categories] = await Promise.all([
@@ -1061,6 +1093,11 @@ async function renderStats(stats: Stats[]) {
       const previewBtn = `<button class="mode-preview-btn${filtered}${previewMode === cardKey ? ' active' : ''}" data-mode="${s.mode}" data-charmode="${cm}" ${s.newWordsCount === 0 ? 'disabled' : ''}>${s.newWordsCount} new</button>`;
       const browseBtn = `<button class="mode-browse-btn${browseMode === cardKey ? ' active' : ''}" data-mode="${s.mode}" data-charmode="${cm}">Browse</button>`;
       const forecastBtn = `<button class="mode-forecast-btn" data-mode="${s.mode}" data-charmode="${cm}">Forecast</button>`;
+      // Days in the box, so the length of the absence is said once and plainly
+      const pauseCombo = `<span class="action-btn-combo mode-pause-btn">
+            <button class="mode-pause-btn action-btn-label" data-mode="${s.mode}" data-charmode="${cm}">Pause</button>
+            <input type="number" class="count-input mode-pause-days" value="14" min="1" max="365" title="How many days you were away">
+          </span>`;
       const presets = [10, 20, 30, 40, 50];
       const reviewCount = getModeWordCount(s.mode, cm, 'review');
       const randomCount = getModeWordCount(s.mode, cm, 'random');
@@ -1099,7 +1136,7 @@ async function renderStats(stats: Stats[]) {
             ${randomRow}
           </div>
           <div class="mode-card-actions">
-            ${browseBtn}${previewBtn}${dueBtn}${forecastBtn}
+            ${browseBtn}${previewBtn}${dueBtn}${forecastBtn}${pauseCombo}
           </div>
           <div class="preview-section hidden" data-key="${cardKey}"></div>
           <div class="browse-section hidden" data-key="${cardKey}"></div>
@@ -1220,6 +1257,13 @@ async function renderStats(stats: Stats[]) {
     btn.addEventListener('click', () => {
       const mode = (btn as HTMLElement).dataset.mode as PracticeMode;
       void openForecast(mode, cardCharMode(btn));
+    });
+  });
+
+  statsDiv.querySelectorAll('button.mode-pause-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = (btn as HTMLElement).dataset.mode as PracticeMode;
+      void pauseCard(mode, cardCharMode(btn), btn as HTMLButtonElement);
     });
   });
 
