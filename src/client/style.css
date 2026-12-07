@@ -720,6 +720,29 @@ body.dark .preview-queued {
   background: var(--btn-random-bg-hover);
 }
 
+/*
+ * Pause is a quiet thing to do to a card, like looking at its forecast, so it is dressed like the
+ * forecast button rather than like starting a round. Narrower than the other combos: its box
+ * holds a number of days, not a count of words.
+ */
+.mode-pause-btn {
+  background: var(--surface-3);
+  color: var(--text-3);
+  border-color: var(--border);
+}
+
+.mode-pause-btn .action-btn-label:hover {
+  background: var(--border-2);
+}
+
+span.mode-pause-btn {
+  width: 92px;
+}
+
+.mode-pause-btn .count-input {
+  width: 34px;
+}
+
 
 .action-row-random .count-preset {
   background: var(--btn-random-bg);
