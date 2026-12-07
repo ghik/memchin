@@ -42,12 +42,17 @@ function cssColor(name: string): string {
  * The character's strokes come from our own server rather than the CDN Hanzi Writer defaults to,
  * so practice does not depend on a third party being reachable from the phone.
  */
+/** Where a character's strokes are served from, for the loader and for warming the cache */
+export function strokesUrl(hanzi: string): string {
+  return `/api/strokes/${encodeURIComponent(hanzi)}.json`;
+}
+
 function loadStrokes(
   hanzi: string,
   onLoad: (data: any) => void,
   onError: (reason?: any) => void
 ): void {
-  fetch(`/api/strokes/${encodeURIComponent(hanzi)}.json`)
+  fetch(strokesUrl(hanzi))
     .then((response) => {
       if (!response.ok) {
         throw new Error(`No stroke data for ${hanzi}`);
