@@ -165,8 +165,11 @@ async function main() {
   // a character's strokes never change, so the browser need not ask twice.
   app.use('/api/strokes', express.static(STROKES_DIR, { maxAge: '30d', immutable: true }));
 
-  // Serve audio files
-  app.use('/audio', express.static(path.join(__dirname, '../../data/audio')));
+  // Serve audio files. A word sounds the same tomorrow as today, so the browser is told it may
+  // keep them: a round warms its recordings into the cache at the start and then plays them
+  // without asking again. Not immutable, because a recording can be regenerated — the client that
+  // does that replaces its own cached copy, which is the only client that can have a stale one.
+  app.use('/audio', express.static(path.join(__dirname, '../../data/audio'), { maxAge: '7d' }));
 
   // Serve static files in production
   if (process.env.NODE_ENV === 'production') {

@@ -3121,6 +3121,11 @@ regenAudioBtn.addEventListener('click', async () => {
       regenerateAudio(hanzi)
     );
     audioCacheBust.set(hanzi, Date.now());
+    // The recording the browser is holding is now the old one, and a long cache life would have
+    // it play that until it expired — so fetch the plain address past the cache, which replaces
+    // what is kept there. Regeneration only ever happens in this client, so this is the one copy
+    // that can be wrong.
+    void fetch(`/audio/${encodeURIComponent(hanzi)}.mp3`, { cache: 'reload' }).catch(() => {});
     showAddWordStatus(`Regenerated audio for "${hanzi}"`, 'success');
   } catch (error) {
     showAddWordStatus(
