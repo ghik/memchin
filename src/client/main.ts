@@ -4176,7 +4176,8 @@ const categorySuggestions = document.getElementById('category-suggestions')!;
 const aiCategoryChips = document.getElementById('ai-category-chips')!;
 const inferBtn = document.getElementById('infer-btn') as HTMLButtonElement;
 const aiNotesInput = document.getElementById('ai-notes') as HTMLTextAreaElement;
-const addExamplesInput = document.getElementById('add-examples') as HTMLTextAreaElement;
+const exampleListEl = document.getElementById('example-list')!;
+const addExampleBtn = document.getElementById('add-example-btn') as HTMLButtonElement;
 const aiEnglishGroup = document.getElementById('ai-english-group')!;
 const aiEnglishList = document.getElementById('ai-english-list')!;
 const aiAssessment = document.getElementById('ai-assessment')!;
@@ -4489,27 +4490,96 @@ function setAiNotes(notes: string) {
   aiNotesInput.classList.toggle('ai-inferred', notes.trim() !== '');
 }
 
+/** The three parts of an example, in the order they are written */
+const EXAMPLE_FIELDS = [
+  { key: 'hanzi', placeholder: '汉字' },
+  { key: 'pinyin', placeholder: 'pīnyīn' },
+  { key: 'english', placeholder: 'English' },
+] as const;
+
 /**
- * The examples as text, one to a line, the three parts of each divided by a pipe.
+ * The examples on the add-word form, each with a field of its own for the characters, the
+ * reading and the English, the way the glosses above them have one each.
  *
- * A line rather than a row of three boxes per example: the sentences arrive written and are
- * usually read rather than edited, and when one is edited it is a word in the middle of it.
+ * No dragging: an example is found again by its place in the list — sentence practice stores an
+ * answer against `word#index` — so the order is not the learner's to shuffle.
  */
-function setExamplesField(examples: Example[]): void {
-  addExamplesInput.value = examples
-    .map((example) => [example.hanzi, example.pinyin, example.english].join(' | '))
-    .join('\n');
-  addExamplesInput.classList.toggle('ai-inferred', examples.length > 0);
+class ExampleList {
+  values: Example[] = [];
+  /** The sentences the AI gave, badged until the learner edits them */
+  private inferred = new Set<string>();
+
+  setValues(examples: Example[], inferred = false): void {
+    this.values = examples.map((example) => ({ ...example }));
+    this.inferred = new Set(inferred ? examples.map((example) => example.hanzi) : []);
+    this.render();
+  }
+
+  clear(): void {
+    this.setValues([]);
+  }
+
+  /** An empty example, for the learner to write one of their own into */
+  addBlank(): void {
+    this.values.push({ hanzi: '', pinyin: '', english: '' });
+    this.render();
+    const fields = exampleListEl.querySelectorAll<HTMLInputElement>('.example-field');
+    fields[(this.values.length - 1) * EXAMPLE_FIELDS.length]?.focus();
+  }
+
+  /** What is written, dropping anything only half filled in */
+  written(): Example[] {
+    return this.values
+      .map((example) => ({
+        hanzi: example.hanzi.trim(),
+        pinyin: example.pinyin.trim().toLowerCase(),
+        english: example.english.trim(),
+      }))
+      .filter((example) => example.hanzi !== '' && example.pinyin !== '' && example.english !== '');
+  }
+
+  private render(): void {
+    exampleListEl.innerHTML = '';
+    this.values.forEach((example, index) => {
+      const item = document.createElement('div');
+      item.className = 'example-item';
+      item.classList.toggle('ai-inferred', this.inferred.has(example.hanzi));
+
+      const fields = document.createElement('div');
+      fields.className = 'example-item-fields';
+      for (const part of EXAMPLE_FIELDS) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = `example-field example-${part.key}`;
+        input.placeholder = part.placeholder;
+        input.value = example[part.key];
+        input.addEventListener('input', () => {
+          // The badge goes with the first edit: what is in the boxes is the learner's now
+          this.inferred.delete(this.values[index].hanzi);
+          this.values[index][part.key] = input.value;
+          item.classList.remove('ai-inferred');
+        });
+        fields.appendChild(input);
+      }
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'example-item-remove';
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', () => {
+        this.values.splice(index, 1);
+        this.render();
+      });
+
+      item.append(fields, removeBtn);
+      exampleListEl.appendChild(item);
+    });
+  }
 }
 
-/** What the field says, dropping any line that does not give all three parts */
-function readExamplesField(): Example[] {
-  return addExamplesInput.value
-    .split('\n')
-    .map((line) => line.split('|').map((part) => part.trim()))
-    .filter((parts) => parts.length === 3 && parts.every((part) => part !== ''))
-    .map(([hanzi, pinyin, english]) => ({ hanzi, pinyin, english }));
-}
+const exampleList = new ExampleList();
+
+addExampleBtn.addEventListener('click', () => exampleList.addBlank());
 
 /** Drop the "filled in by AI" badges (the labels themselves are kept — they are stored) */
 function clearInferMarks() {
@@ -4576,8 +4646,8 @@ function mergeInferred(list: TranslationList, values: string[], marks: Set<strin
 function applyInference(result: InferResponse) {
   setAiNotes(result.notes);
   // Examples the learner has already edited are not thrown away by a fresh inference
-  if (readExamplesField().length === 0) {
-    setExamplesField(result.examples);
+  if (exampleList.written().length === 0) {
+    exampleList.setValues(result.examples, true);
   }
   addPinyinInput.value = result.pinyin;
   inferredPinyin = result.pinyin;
@@ -4933,7 +5003,7 @@ async function performHanziLookup(hanzi: string) {
       setAiCategories(existing.aiCategories ?? []);
       setAiEnglish(existing.aiEnglish ?? []);
       setAiNotes(existing.aiNotes ?? '');
-      setExamplesField(existing.examples ?? []);
+      exampleList.setValues(existing.examples ?? []);
       clearInferMarks();
 
       const infoParts: string[] = [];
@@ -4958,7 +5028,7 @@ async function performHanziLookup(hanzi: string) {
       setAiCategories([]);
       setAiEnglish([]);
       setAiNotes('');
-      setExamplesField([]);
+      exampleList.clear();
       clearInferMarks();
       const rankParts: string[] = [];
       if (wordRank != null) rankParts.push(`word #${wordRank}`);
@@ -5019,7 +5089,7 @@ addHanziInput.addEventListener('input', () => {
     setAiCategories([]);
     setAiEnglish([]);
     setAiNotes('');
-    setExamplesField([]);
+    exampleList.clear();
     clearInferMarks();
     cedictEntries.classList.add('hidden');
     wordInfoDiv.classList.add('hidden');
@@ -5093,7 +5163,7 @@ addWordBtn.addEventListener('click', async () => {
         aiCategoryValues,
         aiEnglishValues,
         aiNotesInput.value.trim(),
-        readExamplesField()
+        exampleList.written()
       );
       showAddWordStatus(`Updated "${hanzi}" successfully!`, 'success');
 
@@ -5132,7 +5202,7 @@ addWordBtn.addEventListener('click', async () => {
         aiCategoryValues,
         aiEnglishValues,
         aiNotesInput.value.trim(),
-        readExamplesField()
+        exampleList.written()
       );
       if (added.warnings && added.warnings.length > 0) {
         showAddWordStatus(`Added "${hanzi}", but: ${added.warnings.join('; ')}`, 'error');
@@ -5153,7 +5223,7 @@ addWordBtn.addEventListener('click', async () => {
     setAiCategories([]);
     setAiEnglish([]);
     setAiNotes('');
-    setExamplesField([]);
+    exampleList.clear();
     clearInferMarks();
     cedictEntries.classList.add('hidden');
     wordInfoDiv.classList.add('hidden');

@@ -259,8 +259,9 @@
             <textarea id="ai-notes" rows="3" placeholder="Filled in by AI inference; edit or clear freely"></textarea>
           </div>
           <div class="form-group">
-            <label for="add-examples"><span class="ai-mark" aria-hidden="true">✨</span> Examples</label>
-            <textarea id="add-examples" rows="4" placeholder="One per line: 汉字 | pīnyīn | English"></textarea>
+            <label><span class="ai-mark" aria-hidden="true">✨</span> Examples</label>
+            <div id="example-list" class="example-list"></div>
+            <button type="button" id="add-example-btn" class="aux-btn example-add-btn">Add an example</button>
           </div>
           <div class="form-group hidden" id="synonyms-group">
             <label for="add-synonym">Synonyms</label>

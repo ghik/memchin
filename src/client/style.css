@@ -2581,6 +2581,77 @@ body.dark label.category-item.excluded input[type="checkbox"]::after {
   visibility: hidden;
 }
 
+/* The examples: a row each, three fields deep, the same framed list as the glosses above them */
+.example-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.example-list:empty {
+  display: none;
+}
+
+.example-list:not(:empty) {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.example-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border-2);
+  font-size: 14px;
+}
+
+.example-item:last-child {
+  border-bottom: none;
+}
+
+.example-item-fields {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.add-word-form input[type="text"].example-field {
+  padding: 3px 0;
+  font-size: 14px;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  outline: none;
+  width: 100%;
+}
+
+.add-word-form input[type="text"].example-field:focus {
+  color: var(--text);
+}
+
+/* The sentence itself leads the row; its reading and translation sit under it */
+.add-word-form input[type="text"].example-hanzi {
+  font-size: 16px;
+  color: var(--text-2);
+}
+
+.add-word-form input[type="text"].example-hanzi:focus {
+  color: var(--text);
+}
+
+.example-item.ai-inferred {
+  border-left: 3px solid var(--ai-color);
+  background: var(--ai-bg);
+}
+
+.example-add-btn {
+  align-self: flex-start;
+}
+
+.example-item-remove,
 .english-item-remove,
 .synonym-item-remove {
   background: none;
@@ -2594,6 +2665,7 @@ body.dark label.category-item.excluded input[type="checkbox"]::after {
   opacity: 0.7;
 }
 
+.example-item-remove:hover,
 .english-item-remove:hover,
 .synonym-item-remove:hover {
   opacity: 1;
