@@ -42,7 +42,7 @@ Both are optional — the app works without them, but audio and examples won't b
 
 ```bash
 npm run hsk-to-json    # Parse HTML/text sources into hsk_words.json
-npm run import-hsk     # Import hsk_words.json into the database + generate audio/examples
+npm run import-hsk     # Import hsk_words.json into the database + generate audio
 ```
 
 ### Run
@@ -78,7 +78,6 @@ src/
 └── scripts/
     ├── import-hsk.ts           # Database import
     ├── hsk-to-json.ts          # Source file parsing
-    ├── generate-examples.ts    # GPT-4o example generation
     └── sort-cedict-by-freq.ts  # Frequency-sort CEDICT
 
 sources/               # Dictionary and vocabulary source files
@@ -93,6 +92,6 @@ data/                  # SQLite database and generated audio (gitignored)
 | `npm run build` | Production build |
 | `npm run import-hsk` | Import vocabulary into database |
 | `npm run hsk-to-json` | Parse source files to JSON |
-| `npm run regenerate-examples` | Regenerate example sentences |
+| `npm run regenerate-missing` | Fill in missing audio |
 | `npm run test` | Run tests |
 | `npm run format` | Format code with Prettier |

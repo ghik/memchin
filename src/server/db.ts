@@ -89,7 +89,7 @@ export async function initDb(): Promise<void> {
   //
   // No foreign key on hanzi: this is a record of what happened, and it should outlive a word
   // being taken out of the deck. Nor does it reference the example it was set from — examples
-  // are rewritten in place by regenerate-examples, so the question is stored as it was asked.
+  // can be rewritten or edited at any time, so the question is stored as it was asked.
   db.run(`
     CREATE TABLE IF NOT EXISTS sentence_attempts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -428,6 +428,8 @@ export interface WordUpdate {
   aiEnglish?: string[];
   /** Omit to leave the stored AI usage note untouched */
   aiNotes?: string;
+  /** Omit to leave the stored examples untouched */
+  examples?: Example[];
 }
 
 export function updateWord(
@@ -454,6 +456,10 @@ export function updateWord(
   if (update.aiNotes !== undefined) {
     columns.push('ai_notes = ?');
     values.push(update.aiNotes || null);
+  }
+  if (update.examples !== undefined) {
+    columns.push('examples = ?');
+    values.push(JSON.stringify(update.examples));
   }
   db.run(`UPDATE words SET ${columns.join(', ')} WHERE hanzi = ?`, [...values, hanzi]);
   if (save) {

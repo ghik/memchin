@@ -4,9 +4,9 @@
  */
 
 /**
- * A sentence is already an example of itself, so it gets none of its own: asking for three
- * more only produces variations on the same sentence. Both label sets count — the AI assigns
- * "sentence" itself, and the user may have labelled it that way too.
+ * A sentence is already an example of itself, so it gets none of its own: more of them would
+ * only be variations on the same sentence. Both label sets count — the AI assigns "sentence"
+ * itself, and the user may have labelled it that way too.
  */
 export function takesExamples(word: { categories?: string[]; aiCategories?: string[] }): boolean {
   return ![...(word.categories ?? []), ...(word.aiCategories ?? [])].includes('sentence');

@@ -1,6 +1,5 @@
-import { getAllWords, getWordByHanzi, initDb, insertWords, saveDb, updateWordExamples } from '../server/db.js';
+import { getAllWords, getWordByHanzi, initDb, insertWords, saveDb } from '../server/db.js';
 import { lookupChar, loadWordFrequencyData } from '../server/services/hanzi-freq.js';
-import { generateExamples } from '../server/services/generate-examples.js';
 import { generateSpeech } from '../server/services/tts.js';
 import type { Example } from '../shared/types.js';
 
@@ -59,18 +58,11 @@ async function main() {
   insertWords(words);
   saveDb();
 
-  console.log(`Added ${words.length} missing characters. Generating examples and audio...`);
+  console.log(`Added ${words.length} missing characters. Generating audio...`);
 
   for (const w of words) {
     console.log(`  ${w.hanzi} (${w.pinyin}) — ${w.english[0]}`);
     try {
-      if (w.wordFrequencyRank) {
-        const exampleMap = await generateExamples([
-          { hanzi: w.hanzi, pinyin: w.pinyin, english: w.english, hskLevel: 0 },
-        ]);
-        const examples = exampleMap.get(w.hanzi) || [];
-        updateWordExamples(w.hanzi, examples);
-      }
       await generateSpeech(w.hanzi, w.pinyin);
     } catch (error) {
       console.error(`  Failed for ${w.hanzi}:`, error);

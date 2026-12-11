@@ -258,6 +258,8 @@ export interface InferResponse {
   categories: string[];
   /** Why the verdict was given — usage note for `ok`, explanation of the problem otherwise */
   notes: string;
+  /** Sentences showing the word doing what the note says it does */
+  examples: Example[];
   /** A corrected or more idiomatic form, when the model can offer one */
   suggestion?: string;
 }
@@ -311,8 +313,6 @@ export interface SentenceQuestion {
   word?: SentenceWordInfo;
   /** Shown once the learner has committed to an answer of their own */
   reference: Example;
-  /** The word's long example rather than its middle one — the harder half of the pool */
-  long: boolean;
 }
 
 /** What a round of written-to-order sentences asks for */

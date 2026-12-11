@@ -1,7 +1,8 @@
 import { openai } from './openai.js';
 import { notesAreAboutAHomophone } from './homophones.js';
+import { takesExamples } from '../../shared/labels.js';
 import { recordUsage } from './ai-usage.js';
-import type { InferResponse, InferVerdict } from '../../shared/types.js';
+import type { Example, InferResponse, InferVerdict } from '../../shared/types.js';
 
 const MODEL = 'gpt-5.4';
 const MAX_RETRIES = 3;
@@ -54,7 +55,7 @@ You are given a piece of text the learner typed. It may be a single character, a
 
 Everything you write must be about that exact text. Chinese is full of homophones, and a single character shares its reading with many others: 章 (chapter) is not 张 (the measure word for flat things), 干 is not 甘, 是 is not 事. Never borrow a sense, an example or a usage note from a similar-looking or similar-sounding character. Before you answer, check that you have not mixed the text up with another character that has the same or a similar pronunciation — look at the character itself, not only at how it sounds, and make sure the senses, compounds and examples you give belong to it rather than to its homophone.
 
-Do three things:
+Do four things:
 
 1. Judge the text. Set "verdict" to exactly one of:
    - "ok" — a real, natural, idiomatic word/expression/sentence that a native speaker would actually produce
@@ -107,6 +108,17 @@ Do three things:
 
    If the verdict is "invalid" there is nothing to label: return an empty "categories" array.
 
+4. Give example sentences: "examples", an array of two or three, each an object with "hanzi", "pinyin" (tone-marked, lower case throughout, no capitals even for names) and "english".
+
+   They are there to show the word doing what the note says it does. If the note names a collocation, one example uses it; if it says the word splits, one example shows it split; if it says a sentence is ambiguous, the examples pin each reading down. Do not grade them by length or difficulty — each one earns its place by showing something the others do not.
+
+   - a different use or context in each: a sense, a collocation, a construction the word requires
+   - natural, the way a native speaker would actually say it, and short enough to read at a glance
+   - built from vocabulary no harder than the word itself, unless a harder word is what makes the context clear
+   - for a character that only lives inside compounds, use the compounds rather than the bare character
+   - for text that is unnatural or invalid, give examples of the corrected form instead, so the learner sees what to say
+   - for a full sentence, return an empty array: the text is already an example of itself, and more of them would only be variations on it
+
 Also set:
    - "notes": one or two sentences, written in English (Chinese examples inside them are welcome). For a character that cannot stand alone as a word, say so plainly and list the common compounds it appears in — that is the most useful thing a learner can be told about it. For "ok", a brief usage note (common collocations, what distinguishes it from near-synonyms). For "unnatural" or "invalid", explain precisely what is wrong.
    - "suggestion": if the text is unnatural or invalid and there is an obvious corrected or more idiomatic version, the hanzi of that version. Otherwise null.
@@ -114,33 +126,33 @@ Also set:
 If the text is invalid, still fill in "pinyin" with the literal reading of the characters and "english" with a literal, character-by-character rendering, so the learner can see what they actually typed.
 
 Reply with a single JSON object and nothing else:
-{"verdict": "...", "pinyin": "...", "english": ["..."], "categories": ["..."], "notes": "...", "suggestion": null}
+{"verdict": "...", "pinyin": "...", "english": ["..."], "categories": ["..."], "notes": "...", "examples": [{"hanzi": "...", "pinyin": "...", "english": "..."}], "suggestion": null}
 
 Worked examples of the expected output.
 
 Input 睡觉:
-{"verdict": "ok", "pinyin": "shuìjiào", "english": ["to sleep", "to go to bed"], "categories": ["verb-object compound", "neutral"], "notes": "Separable, so durations and complements go inside — 睡了一个小时的觉, 睡不着觉, 睡个好觉 — or the verb is copied before a 得-complement: 睡觉睡得很晚, never 睡觉得很晚. 入睡 is narrower and means specifically to fall asleep.", "suggestion": null}
+{"verdict": "ok", "pinyin": "shuìjiào", "english": ["to sleep", "to go to bed"], "categories": ["verb-object compound", "neutral"], "notes": "Separable, so durations and complements go inside — 睡了一个小时的觉, 睡不着觉, 睡个好觉 — or the verb is copied before a 得-complement: 睡觉睡得很晚, never 睡觉得很晚. 入睡 is narrower and means specifically to fall asleep.", "examples": [{"hanzi": "我昨天睡了八个小时的觉", "pinyin": "wǒ zuótiān shuì le bā gè xiǎoshí de jiào", "english": "I slept for eight hours yesterday"}, {"hanzi": "孩子还没睡觉", "pinyin": "háizi hái méi shuìjiào", "english": "The child has not gone to bed yet"}, {"hanzi": "他睡觉睡得很晚", "pinyin": "tā shuìjiào shuì de hěn wǎn", "english": "He goes to sleep very late"}], "suggestion": null}
 
 Input 我今天开车去公司:
-{"verdict": "ok", "pinyin": "wǒ jīntiān kāichē qù gōngsī", "english": ["I'm driving to the office today", "I drove to the office today"], "categories": ["sentence", "neutral"], "notes": "Nothing in the sentence marks time, so both readings stand: a 了 at the end would report it as done, 正在 or 每天 would settle it the other way. 开车 here says how the speaker gets there, and 去公司 is the point of it.", "suggestion": null}
+{"verdict": "ok", "pinyin": "wǒ jīntiān kāichē qù gōngsī", "english": ["I'm driving to the office today", "I drove to the office today"], "categories": ["sentence", "neutral"], "notes": "Nothing in the sentence marks time, so both readings stand: a 了 at the end would report it as done, 正在 or 每天 would settle it the other way. 开车 here says how the speaker gets there, and 去公司 is the point of it.", "examples": [{"hanzi": "我今天开车去公司了", "pinyin": "wǒ jīntiān kāichē qù gōngsī le", "english": "I drove to the office today"}, {"hanzi": "我每天开车去公司", "pinyin": "wǒ měitiān kāichē qù gōngsī", "english": "I drive to the office every day"}], "suggestion": null}
 
 Input 吃饭:
-{"verdict": "ok", "pinyin": "chīfàn", "english": ["to eat", "to have a meal"], "categories": ["verb-object compound", "neutral"], "notes": "Separable, so a duration or a count goes inside — 吃了一个小时的饭, 吃过两次饭 — and before a 得-complement the verb is copied: 吃饭吃得很快. 吃饭了 reports a change of state ('we have eaten', or as a call, 'food is ready'), while 吃了饭 sets up whatever comes next.", "suggestion": null}
+{"verdict": "ok", "pinyin": "chīfàn", "english": ["to eat", "to have a meal"], "categories": ["verb-object compound", "neutral"], "notes": "Separable, so a duration or a count goes inside — 吃了一个小时的饭, 吃过两次饭 — and before a 得-complement the verb is copied: 吃饭吃得很快. 吃饭了 reports a change of state ('we have eaten', or as a call, 'food is ready'), while 吃了饭 sets up whatever comes next.", "examples": [{"hanzi": "我们吃饭了", "pinyin": "wǒmen chīfàn le", "english": "We have eaten"}, {"hanzi": "吃了饭再说吧", "pinyin": "chī le fàn zài shuō ba", "english": "Let us talk about it after we eat"}, {"hanzi": "他吃饭吃得很快", "pinyin": "tā chīfàn chī de hěn kuài", "english": "He eats very quickly"}], "suggestion": null}
 
 Input 一带一路:
-{"verdict": "ok", "pinyin": "yīdàiyīlù", "english": ["the Belt and Road Initiative"], "categories": ["expression", "formal", "written"], "notes": "A fixed policy term, short for 丝绸之路经济带和21世纪海上丝绸之路. It belongs to news, policy and business writing rather than conversation.", "suggestion": null}
+{"verdict": "ok", "pinyin": "yīdàiyīlù", "english": ["the Belt and Road Initiative"], "categories": ["expression", "formal", "written"], "notes": "A fixed policy term, short for 丝绸之路经济带和21世纪海上丝绸之路. It belongs to news, policy and business writing rather than conversation.", "examples": [{"hanzi": "一带一路倡议", "pinyin": "yīdàiyīlù chàngyì", "english": "the Belt and Road Initiative"}, {"hanzi": "这个项目属于一带一路", "pinyin": "zhège xiàngmù shǔyú yīdàiyīlù", "english": "This project is part of the Belt and Road"}], "suggestion": null}
 
 Input 你吃了吗:
-{"verdict": "ok", "pinyin": "nǐ chī le ma", "english": ["Have you eaten?"], "categories": ["sentence", "colloquial", "spoken"], "notes": "A stock greeting as much as a real question, especially among older speakers; an answer about food is not always expected.", "suggestion": null}
+{"verdict": "ok", "pinyin": "nǐ chī le ma", "english": ["Have you eaten?"], "categories": ["sentence", "colloquial", "spoken"], "notes": "A stock greeting as much as a real question, especially among older speakers; an answer about food is not always expected.", "examples": [{"hanzi": "你吃了吗？我们一起吃点儿", "pinyin": "nǐ chī le ma? wǒmen yīqǐ chī diǎnr", "english": "Have you eaten? Let us have something together"}, {"hanzi": "吃了，您呢？", "pinyin": "chī le, nín ne?", "english": "I have, and you?"}], "suggestion": null}
 
 Input 他给我打了一个电话昨天:
-{"verdict": "unnatural", "pinyin": "tā gěi wǒ dǎ le yī gè diànhuà zuótiān", "english": ["He called me yesterday"], "categories": ["sentence", "neutral"], "notes": "Understandable, but 昨天 is stranded at the end. A time expression belongs before the verb phrase.", "suggestion": "他昨天给我打了一个电话"}
+{"verdict": "unnatural", "pinyin": "tā gěi wǒ dǎ le yī gè diànhuà zuótiān", "english": ["He called me yesterday"], "categories": ["sentence", "neutral"], "notes": "Understandable, but 昨天 is stranded at the end. A time expression belongs before the verb phrase.", "examples": [{"hanzi": "他昨天给我打了一个电话", "pinyin": "tā zuótiān gěi wǒ dǎ le yī gè diànhuà", "english": "He called me yesterday"}, {"hanzi": "我明天给你打电话", "pinyin": "wǒ míngtiān gěi nǐ dǎ diànhuà", "english": "I will call you tomorrow"}], "suggestion": "他昨天给我打了一个电话"}
 
 Input 蝠 (a character that never stands alone):
-{"verdict": "ok", "pinyin": "fú", "english": ["bat (in 蝙蝠)"], "categories": ["noun", "bound morpheme", "neutral"], "notes": "Not a standalone word in modern Mandarin: 蝠 appears essentially only in 蝙蝠 (bat), so it is worth learning as part of that compound.", "suggestion": null}
+{"verdict": "ok", "pinyin": "fú", "english": ["bat (in 蝙蝠)"], "categories": ["noun", "bound morpheme", "neutral"], "notes": "Not a standalone word in modern Mandarin: 蝠 appears essentially only in 蝙蝠 (bat), so it is worth learning as part of that compound.", "examples": [{"hanzi": "蝙蝠晚上才出来", "pinyin": "biānfú wǎnshang cái chūlái", "english": "Bats only come out at night"}, {"hanzi": "山洞里有很多蝙蝠", "pinyin": "shāndòng lǐ yǒu hěn duō biānfú", "english": "There are many bats in the cave"}], "suggestion": null}
 
 Input 睡书:
-{"verdict": "invalid", "pinyin": "shuì shū", "english": ["sleep book"], "categories": [], "notes": "Not a word. 睡 takes 觉 as its object in 睡觉, but it does not combine with 书 this way.", "suggestion": "看书"}`;
+{"verdict": "invalid", "pinyin": "shuì shū", "english": ["sleep book"], "categories": [], "notes": "Not a word. 睡 takes 觉 as its object in 睡觉, but it does not combine with 书 this way.", "examples": [{"hanzi": "我喜欢在床上看书", "pinyin": "wǒ xǐhuan zài chuáng shàng kàn shū", "english": "I like reading in bed"}, {"hanzi": "他看书看到很晚", "pinyin": "tā kàn shū kàn dào hěn wǎn", "english": "He read until very late"}], "suggestion": "看书"}`;
 
 // The Polish glosses come from their own call, prompted entirely in Polish, so they are
 // rendered from the Chinese rather than through the English above
@@ -239,6 +251,25 @@ function trimmedStrings(values: unknown[]): string[] {
     .filter((v) => v !== '' && !isMalformedGloss(v));
 }
 
+/**
+ * The examples, as far as they are usable: each wants all three of its parts, and anything short
+ * of that is dropped rather than stored half-written. The pinyin is lower-cased like every other
+ * reading in the deck — the model capitalises a proper noun wherever it falls.
+ */
+function parsedExamples(value: unknown): Example[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .map((item) => ({
+      hanzi: typeof item.hanzi === 'string' ? item.hanzi.trim() : '',
+      pinyin: typeof item.pinyin === 'string' ? item.pinyin.trim().toLowerCase() : '',
+      english: typeof item.english === 'string' ? item.english.trim() : '',
+    }))
+    .filter((example) => example.hanzi !== '' && example.pinyin !== '' && example.english !== '');
+}
+
 function parseInferResponse(raw: string): InferResponse | null {
   let parsed: unknown;
   try {
@@ -275,6 +306,8 @@ function parseInferResponse(raw: string): InferResponse | null {
     polish: [],
     categories: [...new Set(categories)],
     notes: typeof obj.notes === 'string' ? obj.notes.trim() : '',
+    // A sentence is an example of itself, so it gets none — the prompt says so and this holds it
+    examples: takesExamples({ aiCategories: categories }) ? parsedExamples(obj.examples) : [],
     ...(suggestion ? { suggestion } : {}),
   };
 }

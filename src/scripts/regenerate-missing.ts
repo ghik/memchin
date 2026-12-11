@@ -1,9 +1,11 @@
+/**
+ * Speaks whatever has no recording yet. It used to fill in missing example sentences as well,
+ * which is not a thing a script does any more: examples come with the AI inference of a word.
+ */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getAllWords, initDb, saveDb, updateWordExamples } from '../server/db.js';
-import { generateExamples } from '../server/services/generate-examples.js';
-import { takesExamples } from '../shared/labels.js';
+import { getAllWords, initDb, saveDb } from '../server/db.js';
 import { generateSpeech } from '../server/services/tts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -17,40 +19,17 @@ async function main() {
   await initDb();
   const allWords = getAllWords();
 
-  const needExamples: { hanzi: string; pinyin: string; english: string[]; hskLevel: number }[] = [];
+  // Examples are not missing in the sense this script was written for: they come with the
+  // inference now, and the refresh job writes them as it goes
   const needAudio = new Map<string, string>(); // hanzi -> pinyin
 
   for (const [, word] of allWords) {
-    if ((!word.examples || word.examples.length === 0) && takesExamples(word)) {
-      needExamples.push({ hanzi: word.hanzi, pinyin: word.pinyin, english: word.english, hskLevel: word.hskLevel });
-    }
     if (!audioExists(word.hanzi)) {
       needAudio.set(word.hanzi, word.pinyin);
     }
   }
 
-  console.log(`${needExamples.length} words missing examples, ${needAudio.size} missing audio.`);
-
-  if (needExamples.length > 0) {
-    console.log('\nGenerating examples...');
-    const batchSize = 25;
-    for (let i = 0; i < needExamples.length; i += batchSize) {
-      const batch = needExamples.slice(i, i + batchSize);
-      console.log(`  Batch ${Math.floor(i / batchSize) + 1}: ${batch.map((w) => w.hanzi).join(' ')}`);
-      try {
-        const exampleMap = await generateExamples(batch);
-        for (const w of batch) {
-          const examples = exampleMap.get(w.hanzi) || [];
-          if (examples.length > 0) {
-            updateWordExamples(w.hanzi, examples);
-          }
-        }
-        saveDb();
-      } catch (error) {
-        console.error(`  Failed to generate examples for batch:`, error);
-      }
-    }
-  }
+  console.log(`${needAudio.size} words missing audio.`);
 
   if (needAudio.size > 0) {
     console.log(`\nGenerating audio for ${needAudio.size} items...`);

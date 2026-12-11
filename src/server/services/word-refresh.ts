@@ -24,8 +24,6 @@ import {
 } from '../db.js';
 import type { WordSnapshot } from '../db.js';
 import { inferWord } from './infer-word.js';
-import { generateExamples } from './generate-examples.js';
-import { takesExamples } from '../../shared/labels.js';
 import { resetUsage, usageSummary } from './ai-usage.js';
 import { generateSpeech } from './tts.js';
 import type { PracticeMode, Word } from '../../shared/types.js';
@@ -33,7 +31,8 @@ import type { PracticeMode, Word } from '../../shared/types.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const audioDir = path.join(__dirname, '../../../data/audio');
 
-const EXAMPLE_BATCH_SIZE = 25;
+/** How many words to infer before writing the file, which is rewritten whole every time */
+const SAVE_EVERY = 25;
 const MAX_LOG_LINES = 500;
 
 /**
@@ -48,14 +47,12 @@ export interface RefreshOptions {
   limit: number | null;
   force: boolean;
   skipInfer: boolean;
-  skipExamples: boolean;
   concurrency: number;
 }
 
 export type RefreshStage =
   | 'idle'
   | 'inferring'
-  | 'examples'
   | 'audio'
   | 'done'
   | 'stopped'
@@ -138,7 +135,6 @@ export const DEFAULT_REFRESH_OPTIONS: RefreshOptions = {
   limit: null,
   force: false,
   skipInfer: false,
-  skipExamples: false,
   concurrency: 4,
 };
 
@@ -151,9 +147,7 @@ function isDone(word: Word, options: RefreshOptions): boolean {
   // word the model simply agreed with ends up with an empty column and looks untouched. The
   // note is kept whole and always written, which makes it the honest record that a word was done
   const inferDone = options.skipInfer || word.aiEnglish.length > 0 || Boolean(word.aiNotes);
-  // A sentence is never getting examples, so waiting for them would queue it up forever
-  const examplesDone = options.skipExamples || word.examples.length > 0 || !takesExamples(word);
-  return inferDone && examplesDone;
+  return inferDone;
 }
 
 function mergeValues(existing: string[], inferred: string[]): string[] {
@@ -233,11 +227,16 @@ async function inferAll(words: Word[], options: RefreshOptions): Promise<void> {
           aiCategories: result.categories,
           aiEnglish: result.english,
           aiNotes: result.notes,
+          // Examples come with the inference now, and are only written where the word has none:
+          // a learner may have edited the ones it has, and a refresh is not a reason to lose that
+          ...(word.examples.length === 0 && result.examples.length > 0
+            ? { examples: result.examples }
+            : {}),
         },
         false
       );
       sinceSave++;
-      if (sinceSave >= EXAMPLE_BATCH_SIZE) {
+      if (sinceSave >= SAVE_EVERY) {
         saveDb();
         sinceSave = 0;
       }
@@ -257,42 +256,6 @@ async function inferAll(words: Word[], options: RefreshOptions): Promise<void> {
   });
 
   saveDb();
-}
-
-async function regenerateExamplesFor(selected: Word[]): Promise<void> {
-  state.stage = 'examples';
-  const words = selected.filter(takesExamples);
-  const skipped = selected.length - words.length;
-  if (skipped > 0) {
-    log(`${skipped} labelled a sentence, so no examples for them`);
-  }
-  const batchCount = Math.ceil(words.length / EXAMPLE_BATCH_SIZE);
-
-  for (let i = 0; i < words.length && !state.stopRequested; i += EXAMPLE_BATCH_SIZE) {
-    const batch = words.slice(i, i + EXAMPLE_BATCH_SIZE);
-    log(
-      `examples batch ${Math.floor(i / EXAMPLE_BATCH_SIZE) + 1}/${batchCount}: ` +
-        batch.map((w) => w.hanzi).join(' ')
-    );
-    try {
-      const exampleMap = await generateExamples(batch, state.controller?.signal);
-      for (const word of batch) {
-        const examples = exampleMap.get(word.hanzi) ?? [];
-        if (examples.length === 0) {
-          log(`  no examples returned for ${word.hanzi}`);
-          continue;
-        }
-        rememberOriginal(word.hanzi);
-        updateWordExamples(word.hanzi, examples);
-      }
-      saveDb();
-    } catch (error) {
-      if (state.abortRequested) {
-        return;
-      }
-      log(`  examples batch failed: ${error}`);
-    }
-  }
 }
 
 /** Words are spoken in practice, example sentences are only read, so only words get audio */
@@ -319,9 +282,6 @@ async function run(words: Word[], options: RefreshOptions): Promise<void> {
   try {
     if (!options.skipInfer) {
       await inferAll(words, options);
-    }
-    if (!options.skipExamples && !state.stopRequested) {
-      await regenerateExamplesFor(words);
     }
     if (!state.stopRequested) {
       await generateMissingAudio(words);

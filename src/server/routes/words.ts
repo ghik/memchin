@@ -18,14 +18,11 @@ import {
   setCharQueuedAt,
   clearQueuedAt,
   clearCharQueuedAt,
-  updateWordExamples,
   getHanziSynonymHanzis,
   setHanziSynonyms,
 } from '../db.js';
 import { lookupFiltered } from '../services/cedict.js';
 import { normalizePinyinInput, splitPinyin, splitPinyinQuery } from '../../shared/pinyin.js';
-import { generateExamples } from '../services/generate-examples.js';
-import { takesExamples } from '../../shared/labels.js';
 import { deleteAudio, generateSpeech } from '../services/tts.js';
 import { inferWord } from '../services/infer-word.js';
 import { decomposeWord } from '../services/ids.js';
@@ -60,6 +57,24 @@ function resetCharsForWord(hanzi: string): void {
 }
 
 const router = Router();
+
+/**
+ * The examples in a request, as far as they are usable: each wants all three of its parts, and
+ * anything short of that is dropped rather than stored half-written.
+ */
+function parsedExamples(value: unknown): Example[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .map((item) => ({
+      hanzi: typeof item.hanzi === 'string' ? item.hanzi.trim() : '',
+      pinyin: typeof item.pinyin === 'string' ? item.pinyin.trim().toLowerCase() : '',
+      english: typeof item.english === 'string' ? item.english.trim() : '',
+    }))
+    .filter((example) => example.hanzi !== '' && example.pinyin !== '' && example.english !== '');
+}
 
 router.get('/', (req, res) => {
   const words = getAllWords();
@@ -154,8 +169,17 @@ router.get('/lookup/:hanzi', (req, res) => {
 
 router.post('/', async (req, res) => {
   try {
-    const { hanzi, pinyin, english, polish, categories, aiCategories, aiEnglish, aiNotes } =
-      req.body;
+    const {
+      hanzi,
+      pinyin,
+      english,
+      polish,
+      categories,
+      aiCategories,
+      aiEnglish,
+      aiNotes,
+      examples,
+    } = req.body;
 
     if (!hanzi || !pinyin || !english || !Array.isArray(english) || english.length === 0) {
       return res
@@ -188,7 +212,7 @@ router.post('/', async (req, res) => {
         hskLevel: 0,
         wordFrequencyRank,
         hanziFrequencyRank,
-        examples: [],
+        examples: parsedExamples(examples),
         translatable: true,
         categories: categories || [],
         aiCategories: Array.isArray(aiCategories) ? aiCategories : [],
@@ -244,31 +268,12 @@ router.post('/', async (req, res) => {
 
     saveDb();
 
-    // Examples and audio are best-effort: the word is already stored, so a failure
-    // for one entry must not abort the others (run `npm run regenerate-missing` to backfill)
+    // Audio is best-effort: the word is already stored, so a failure for one entry must not
+    // abort the others. Examples arrive with the word, having come from the inference the
+    // learner ran before saving it; nothing is generated here.
     const warnings: string[] = [];
 
-    const generateFor = async (entry: {
-      hanzi: string;
-      pinyin: string;
-      english: string[];
-      categories?: string[];
-      aiCategories?: string[];
-    }): Promise<void> => {
-      if (takesExamples(entry)) {
-        try {
-          const exampleMap = await generateExamples([{ ...entry, hskLevel: 0 }]);
-          const examples = exampleMap.get(entry.hanzi) ?? [];
-          if (examples.length === 0) {
-            warnings.push(`No examples generated for "${entry.hanzi}"`);
-          } else {
-            updateWordExamples(entry.hanzi, examples);
-          }
-        } catch (error) {
-          console.error(`Failed to generate examples for ${entry.hanzi}:`, error);
-          warnings.push(`Example generation failed for "${entry.hanzi}"`);
-        }
-      }
+    const speakFor = async (entry: { hanzi: string; pinyin: string }): Promise<void> => {
       try {
         await generateSpeech(entry.hanzi, entry.pinyin);
       } catch (error) {
@@ -277,15 +282,9 @@ router.post('/', async (req, res) => {
       }
     };
 
-    await generateFor({
-      hanzi,
-      pinyin: normalizedPinyin,
-      english,
-      categories: categories || [],
-      aiCategories: Array.isArray(aiCategories) ? aiCategories : [],
-    });
+    await speakFor({ hanzi, pinyin: normalizedPinyin });
     for (const w of charsAdded) {
-      await generateFor({ hanzi: w.hanzi, pinyin: w.pinyin, english: w.english });
+      await speakFor(w);
     }
 
     invalidateWordCache();
@@ -311,6 +310,7 @@ router.put('/:hanzi', (req, res) => {
       aiCategories,
       aiEnglish,
       aiNotes,
+      examples,
     } = req.body;
 
     if (!pinyin || !english || !Array.isArray(english) || english.length === 0) {
@@ -349,6 +349,7 @@ router.put('/:hanzi', (req, res) => {
       aiCategories: Array.isArray(aiCategories) ? aiCategories : undefined,
       aiEnglish: Array.isArray(aiEnglish) ? aiEnglish : undefined,
       aiNotes: typeof aiNotes === 'string' ? aiNotes.trim() : undefined,
+      examples: examples === undefined ? undefined : parsedExamples(examples),
     });
     if (synonyms !== undefined) {
       setHanziSynonyms(hanzi, synonyms);
@@ -442,32 +443,6 @@ router.post('/:hanzi/regenerate-audio', async (req, res) => {
   } catch (error) {
     console.error('Failed to regenerate audio:', error);
     res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to regenerate audio' });
-  }
-});
-
-router.post('/:hanzi/regenerate-examples', async (req, res) => {
-  try {
-    const hanzi = decodeURIComponent(req.params.hanzi);
-    const existing = getWordByHanzi(hanzi);
-    if (!existing) {
-      return res.status(404).json({ error: `Word "${hanzi}" not found` });
-    }
-    if (!takesExamples(existing)) {
-      return res
-        .status(400)
-        .json({ error: `"${hanzi}" is labelled a sentence, which gets no example sentences` });
-    }
-    const exampleMap = await generateExamples([
-      { hanzi: existing.hanzi, pinyin: existing.pinyin, english: existing.english, hskLevel: existing.hskLevel },
-    ]);
-    const examples = exampleMap.get(existing.hanzi) ?? [];
-    updateWordExamples(existing.hanzi, examples);
-    invalidateWordCache();
-    const word = getWordByHanzi(hanzi);
-    res.json(word);
-  } catch (error) {
-    console.error('Failed to regenerate examples:', error);
-    res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to regenerate examples' });
   }
 });
 

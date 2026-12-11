@@ -6,12 +6,11 @@ function example(hanzi: string, english: string): Example {
   return { hanzi, pinyin: 'pinyin', english };
 }
 
-/** Three examples in the shape the generator produces, each one using `hanzi` */
+/** A couple of examples in the shape the inference produces, each one using `hanzi` */
 function examplesFor(hanzi: string): Example[] {
   return [
-    example(`${hanzi}啊`, 'phrase'),
     example(`我${hanzi}了`, `sentence about ${hanzi}`),
-    example(`我昨天${hanzi}了很久`, `long sentence about ${hanzi}`),
+    example(`我昨天${hanzi}了很久`, `another sentence about ${hanzi}`),
   ];
 }
 
@@ -37,17 +36,17 @@ function pool(words: Word[]): SentenceQuestion[] {
 }
 
 describe('buildPool', () => {
-  it('takes both sentences and not the phrase, telling them apart by id', () => {
+  it('takes every example a word has, telling them apart by id', () => {
     const questions = pool([word('看')]);
-    expect(questions.map((q) => [q.id, q.reference.hanzi, q.long])).toEqual([
-      ['看#1', '我看了', false],
-      ['看#2', '我昨天看了很久', true],
+    expect(questions.map((q) => [q.id, q.reference.hanzi])).toEqual([
+      ['看#0', '我看了'],
+      ['看#1', '我昨天看了很久'],
     ]);
   });
 
-  it('keeps the middle example when the long one is unusable', () => {
-    const half = [example('看啊', 'p'), example('我看了', 'sentence'), example('', 'long')];
-    expect(pool([word('看', half)]).map((q) => q.id)).toEqual(['看#1']);
+  it('keeps the examples it can use when another is unusable', () => {
+    const half = [example('我看了', 'sentence'), example('', 'nothing')];
+    expect(pool([word('看', half)]).map((q) => q.id)).toEqual(['看#0']);
   });
 
   it('carries the owning word, so the answer can be told what it was for', () => {
@@ -74,22 +73,22 @@ describe('buildPool', () => {
     expect(pool([rare])).toHaveLength(2);
   });
 
-  it('skips a word whose middle example is missing or malformed', () => {
-    expect(pool([word('看', [example('看啊', 'phrase')])])).toHaveLength(0);
-    expect(pool([word('看', [example('看啊', 'p'), example('', 'sentence')])])).toHaveLength(0);
-    expect(pool([word('看', [example('看啊', 'p'), example('我看了', ' ')])])).toHaveLength(0);
+  it('skips a word with no example it can ask about', () => {
+    expect(pool([word('看', [])])).toHaveLength(0);
+    expect(pool([word('看', [example('', 'sentence')])])).toHaveLength(0);
+    expect(pool([word('看', [example('我看了', ' ')])])).toHaveLength(0);
   });
 
   it('drops an example that never uses the word it was written for', () => {
     // 起来 illustrated by 他七点起床 — a fine sentence and a useless exercise
-    const stray = [example('起来啊', 'phrase'), example('他七点起床', 'He gets up at seven')];
+    const stray = [example('他七点起床', 'He gets up at seven')];
     expect(pool([word('起来', stray)])).toHaveLength(0);
   });
 
   it('keeps a sentence under every word it illustrates', () => {
     // Answering it twice is answering for a different word each time
-    const shared = [example('有啊', 'p'), example('我有一个弟弟', 'I have a younger brother.')];
-    const other = [example('弟弟啊', 'p'), example('我有一个弟弟', 'I have a younger brother')];
+    const shared = [example('我有一个弟弟', 'I have a younger brother.')];
+    const other = [example('我有一个弟弟', 'I have a younger brother')];
     expect(pool([word('有', shared), word('弟弟', other)]).map((q) => q.hanzi)).toEqual([
       '有',
       '弟弟',

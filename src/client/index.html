@@ -94,9 +94,6 @@
           <label class="checkbox-label sentence-option">
             <input type="radio" name="sentence-source" value="words" checked> Sentences from words I have learned
           </label>
-          <label class="checkbox-label sentence-option sentence-suboption">
-            <input type="checkbox" id="sentence-long"> Include the longer ones
-          </label>
           <label class="checkbox-label sentence-option">
             <input type="radio" name="sentence-source" value="review"> Practice prior mistakes
           </label>
@@ -261,6 +258,10 @@
             <label for="ai-notes"><span class="ai-mark" aria-hidden="true">✨</span> Usage notes</label>
             <textarea id="ai-notes" rows="3" placeholder="Filled in by AI inference; edit or clear freely"></textarea>
           </div>
+          <div class="form-group">
+            <label for="add-examples"><span class="ai-mark" aria-hidden="true">✨</span> Examples</label>
+            <textarea id="add-examples" rows="4" placeholder="One per line: 汉字 | pīnyīn | English"></textarea>
+          </div>
           <div class="form-group hidden" id="synonyms-group">
             <label for="add-synonym">Synonyms</label>
             <div id="synonym-list" class="synonym-list"></div>
@@ -278,7 +279,6 @@
           </label>
           <div class="add-word-aux-actions">
             <button id="regen-audio-btn" class="aux-btn hidden">Regen audio</button>
-            <button id="regen-examples-btn" class="aux-btn hidden">Regen examples</button>
             <button id="make-char-only-btn" class="aux-btn hidden">Char-only</button>
             <button id="make-word-mode-btn" class="aux-btn hidden">Word-mode</button>
             <button id="reset-progress-btn" class="aux-btn hidden">Reset</button>

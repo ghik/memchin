@@ -3,6 +3,7 @@ import type {
   CedictEntry,
   CharacterInfo,
   CompleteResponse,
+  Example,
   ForecastResponse,
   InferResponse,
   Ink,
@@ -293,7 +294,8 @@ export function updateWord(
   synonyms: string[],
   aiCategories: string[],
   aiEnglish: string[],
-  aiNotes: string
+  aiNotes: string,
+  examples: Example[]
 ): Promise<Word> {
   return apiPut(`/words/${encodeURIComponent(hanzi)}`, {
     pinyin,
@@ -305,6 +307,7 @@ export function updateWord(
     aiCategories,
     aiEnglish,
     aiNotes,
+    examples,
   });
 }
 
@@ -330,7 +333,8 @@ export function addWord(
   queueAsNew: boolean,
   aiCategories: string[],
   aiEnglish: string[],
-  aiNotes: string
+  aiNotes: string,
+  examples: Example[]
 ): Promise<Word & { warnings?: string[] }> {
   return apiPost('/words', {
     hanzi,
@@ -342,6 +346,7 @@ export function addWord(
     aiCategories,
     aiEnglish,
     aiNotes,
+    examples,
   });
 }
 
@@ -355,10 +360,6 @@ export function makeProgressWordMode(hanzi: string): Promise<{ ok: boolean; chan
 
 export function regenerateAudio(hanzi: string): Promise<Word> {
   return apiPost(`/words/${encodeURIComponent(hanzi)}/regenerate-audio`, {});
-}
-
-export function regenerateExamples(hanzi: string): Promise<Word> {
-  return apiPost(`/words/${encodeURIComponent(hanzi)}/regenerate-examples`, {});
 }
 
 export function resetWordProgress(hanzi: string, mode?: string): Promise<void> {
@@ -413,11 +414,10 @@ export async function assessSpeech(
 
 export function getSentenceQuestions(
   count: number,
-  includeLong: boolean,
   onlyReview: boolean
 ): Promise<SentenceQuestionsResponse> {
   return apiGet<SentenceQuestionsResponse>(
-    `/sentences/questions?count=${count}&long=${includeLong}&review=${onlyReview}`
+    `/sentences/questions?count=${count}&review=${onlyReview}`
   );
 }
 
@@ -431,8 +431,7 @@ export function generateSentenceRound(
 
 /** How many sentences each choice on the setup screen would draw a round from */
 export function getSentencePoolSize(): Promise<{
-  medium: number;
-  long: number;
+  sentences: number;
   review: number;
   /** How many written sentences are waiting at each HSK level, unanswered */
   written: Record<number, number>;

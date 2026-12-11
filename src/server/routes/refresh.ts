@@ -37,7 +37,6 @@ function parseOptions(body: Record<string, unknown>): RefreshOptions {
   }
   options.force = Boolean(body.force);
   options.skipInfer = Boolean(body.skipInfer);
-  options.skipExamples = Boolean(body.skipExamples);
   return options;
 }
 

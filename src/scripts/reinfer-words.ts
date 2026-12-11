@@ -12,7 +12,7 @@
  * server rolls the job back on its way down, and this reports that rather than a false "done".
  *
  *   npm run reinfer-words -- [--mode MODE] [--words | --characters] [--limit N] [--force]
- *                            [--dry-run] [--skip-infer] [--skip-examples] [--concurrency N]
+ *                            [--dry-run] [--skip-infer] [--concurrency N]
  *   npm run reinfer-words -- --status      follow a job that is already running
  *   npm run reinfer-words -- --stop        ask it to stop after the item in flight, keeping it
  *   npm run reinfer-words -- --abort       stop it now and roll back everything it wrote
@@ -38,7 +38,6 @@ interface Options {
   limit: number | null;
   force: boolean;
   skipInfer: boolean;
-  skipExamples: boolean;
   concurrency: number | null;
 }
 
@@ -65,7 +64,6 @@ function parseArgs(argv: string[]): { command: Command; options: Options } {
     limit: null,
     force: false,
     skipInfer: false,
-    skipExamples: false,
     concurrency: null,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -92,8 +90,6 @@ function parseArgs(argv: string[]): { command: Command; options: Options } {
       command = 'abort';
     } else if (arg === '--skip-infer') {
       options.skipInfer = true;
-    } else if (arg === '--skip-examples') {
-      options.skipExamples = true;
     } else if (arg === '--limit') {
       options.limit = Number(argv[++i]);
       if (!Number.isFinite(options.limit)) {
@@ -167,7 +163,6 @@ function requestBody(options: Options) {
     limit: options.limit,
     force: options.force,
     skipInfer: options.skipInfer,
-    skipExamples: options.skipExamples,
     ...(options.concurrency !== null ? { concurrency: options.concurrency } : {}),
   };
 }

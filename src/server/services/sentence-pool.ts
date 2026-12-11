@@ -17,14 +17,6 @@ import {
 import { normalizeSentence, usesWord } from '../../shared/sentence-match.js';
 import type { Example, SentenceQuestion, SentenceWordInfo, Word } from '../../shared/types.js';
 
-/**
- * generate-examples.ts asks for a phrase, then a sentence of 5-12 characters, then one of 12-30.
- * The first is not a sentence; the other two are, and both are worth translating — the middle
- * one always, the long one when the learner asks for the harder material.
- */
-const MEDIUM_EXAMPLE = 1;
-const LONG_EXAMPLE = 2;
-
 /** Only what is shown with the answer, so the pool stays small */
 function wordInfo(word: Word): SentenceWordInfo {
   return { english: word.english, aiEnglish: word.aiEnglish ?? [] };
@@ -48,11 +40,9 @@ export function buildPool(words: Iterable<Word>, learned: Set<string>): Sentence
     if (!learned.has(word.hanzi)) {
       continue;
     }
-    for (const index of [MEDIUM_EXAMPLE, LONG_EXAMPLE]) {
-      const example = word.examples[index];
-      if (!example) {
-        continue;
-      }
+    // Every example a word has, each one earning its place by showing the word doing something
+    // the others do not: there is no tier among them to prefer or to hold back
+    for (const [index, example] of word.examples.entries()) {
       const english = example.english?.trim() ?? '';
       const hanzi = example.hanzi?.trim() ?? '';
       // Examples can be regenerated at any time, so a malformed one must not reach the screen
@@ -73,7 +63,6 @@ export function buildPool(words: Iterable<Word>, learned: Set<string>): Sentence
         english,
         word: wordInfo(word),
         reference: { ...example, hanzi },
-        long: index === LONG_EXAMPLE,
       });
     }
   }
@@ -148,7 +137,6 @@ export function writtenQuestion({
     id: `${WRITTEN_ID_PREFIX}${id}`,
     english: sentence.english,
     reference: sentence,
-    long: false,
   };
 }
 
@@ -169,26 +157,13 @@ export function anyQuestionFor(id: string): SentenceQuestion | null {
 }
 
 /** How much material each choice offers, for the screen that asks what to practise */
-export function poolCounts(): { medium: number; long: number; review: number } {
-  const pool = sentencePool();
-  const long = pool.filter((question) => question.long).length;
-  return { medium: pool.length - long, long, review: reviewPool().length };
+export function poolCounts(): { sentences: number; review: number } {
+  return { sentences: sentencePool().length, review: reviewPool().length };
 }
 
-/**
- * A round's worth, drawn at random, so nothing repeats inside the round.
- *
- * Reviewing ignores the length: what is being asked for is the sentences that went wrong, and
- * which tier one of them came from is not why it went wrong.
- */
-export function shuffledPool(
-  count: number,
-  includeLong: boolean,
-  onlyReview: boolean
-): SentenceQuestion[] {
-  const questions = onlyReview
-    ? reviewPool()
-    : sentencePool().filter((question) => includeLong || !question.long);
+/** A round's worth, drawn at random, so nothing repeats inside the round */
+export function shuffledPool(count: number, onlyReview: boolean): SentenceQuestion[] {
+  const questions = onlyReview ? reviewPool() : sentencePool();
   const shuffled = [...questions];
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));

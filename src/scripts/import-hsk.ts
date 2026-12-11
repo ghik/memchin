@@ -4,7 +4,6 @@ import { fileURLToPath } from 'url';
 import { getAllWords, getDb, initDb, insertWords, saveDb, WordToInsert } from '../server/db.js';
 import { generateSpeech } from '../server/services/tts.js';
 import type { Example } from '../shared/types.js';
-import { generateExamples } from '../server/services/generate-examples.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const wordsPath = path.join(__dirname, '../../hsk_words.json');
@@ -125,40 +124,19 @@ async function importWords(start?: number, end?: number): Promise<void> {
     const batchStart = wordOffset + i + 1;
     const batchEnd = wordOffset + Math.min(i + batchSize, entries.length);
 
-    // Split batch into words that need examples vs those that already have them
-    const needExamples: WordEntry[] = [];
-    const haveExamples = new Map<string, Example[]>();
-
+    // Nothing is generated here: a word's examples come from the inference the learner runs on
+    // it, so an import keeps the examples a word already has and brings in none of its own
+    const allExamples = new Map<string, Example[]>();
     for (const entry of batch) {
-      if (!entry.wordFrequencyRank) {
-        // Skip example generation for words without word frequency rank (hanzi-rank-only entries)
-        continue;
-      }
       const existing = existingWords.get(entry.hanzi);
       if (existing && existing.examples && existing.examples.length > 0) {
-        haveExamples.set(entry.hanzi, existing.examples);
-      } else {
-        needExamples.push(entry);
+        allExamples.set(entry.hanzi, existing.examples);
       }
     }
 
     console.log(
-      `Processing words ${batchStart}-${batchEnd}: ${haveExamples.size} have examples, ${needExamples.length} need generation`
+      `Processing words ${batchStart}-${batchEnd}: ${allExamples.size} already have examples`
     );
-
-    // Generate examples only for words that need them
-    let generatedExamples = new Map<string, Example[]>();
-    if (needExamples.length > 0) {
-      try {
-        const wordsWithLevel = needExamples.map((w) => ({ ...w, hskLevel: w.hskLevel ?? 0 }));
-        generatedExamples = await generateExamples(wordsWithLevel);
-      } catch (error) {
-        console.error(`Failed to generate examples for batch:`, error);
-      }
-    }
-
-    // Merge existing and generated examples
-    const allExamples = new Map([...haveExamples, ...generatedExamples]);
 
     // Save batch to database
     const words: WordToInsert[] = batch.map((raw) => {

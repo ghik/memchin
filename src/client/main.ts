@@ -16,7 +16,6 @@ import type {
   Word,
 } from './services.js';
 import type { Example, Ink, Stats } from '../shared/types.js';
-import { takesExamples } from '../shared/labels.js';
 import { usesWord } from '../shared/sentence-match.js';
 import { fromStamp } from '../shared/time.js';
 import {
@@ -66,7 +65,6 @@ import {
   recognizeInk,
   recordSentenceAttempt,
   regenerateAudio,
-  regenerateExamples,
   resetWordBucket,
   resetWordProgress,
   startPractice,
@@ -171,7 +169,6 @@ const editWordBtn = document.getElementById('edit-word-btn')!;
 const resetWordBtn = document.getElementById('reset-word-btn')!;
 const cancelEditBtn = document.getElementById('cancel-edit-btn') as HTMLButtonElement;
 const regenAudioBtn = document.getElementById('regen-audio-btn') as HTMLButtonElement;
-const regenExamplesBtn = document.getElementById('regen-examples-btn') as HTMLButtonElement;
 const makeCharOnlyBtn = document.getElementById('make-char-only-btn') as HTMLButtonElement;
 const makeWordModeBtn = document.getElementById('make-word-mode-btn') as HTMLButtonElement;
 const resetProgressBtn = document.getElementById('reset-progress-btn') as HTMLButtonElement;
@@ -179,15 +176,9 @@ const editOnlyBtns: HTMLButtonElement[] = [
   cancelEditBtn,
   resetProgressBtn,
   regenAudioBtn,
-  regenExamplesBtn,
   makeCharOnlyBtn,
   makeWordModeBtn,
 ];
-
-/** A sentence gets no example sentences, so the button asking for them has nothing to do */
-function setRegenExamplesVisible(word: Word): void {
-  regenExamplesBtn.classList.toggle('hidden', !takesExamples(word));
-}
 
 function setEditOnlyUiVisible(visible: boolean): void {
   for (const btn of editOnlyBtns) {
@@ -1922,8 +1913,10 @@ function renderPrompt(question: PracticeQuestion) {
       promptHtml += `<div class="prompt-rank">rank #${rank}</div>`;
     }
 
-    // Not where the answer is the characters, which a sentence using the word would hand over,
-    // and not for handwriting, where the pad needs the room below the prompt
+    // Only an English prompt gets them, and only where the answer is not the characters, which a
+    // sentence using the word would hand over. A question in Chinese is answered from the
+    // characters in front of it; an example beside them is reading practice taking the place of
+    // a recall test, and it belongs on the answer screen, which shows the same sentences.
     if (word.examples.length > 0 && !answerIsHanzi() && currentMode !== 'handwriting') {
       promptHtml += `<div class="example-hint">${formatExampleHints(word.examples)}</div>`;
     }
@@ -1931,12 +1924,7 @@ function renderPrompt(question: PracticeQuestion) {
   } else {
     // hanzi->X modes: show clickable hanzi prompt. One copy of it, in the brush form the
     // stylesheet sets the question in — it used to stand beside a printed copy of itself
-    const hanziRow = `<div class="hanzi-row">${clickableHanzi(word.hanzi, 'prompt-hanzi')}</div>`;
-    if (word.examples.length > 0) {
-      promptDiv.innerHTML = `${hanziRow}<div class="example-hint">${formatExampleHints(word.examples)}</div>`;
-    } else {
-      promptDiv.innerHTML = hanziRow;
-    }
+    promptDiv.innerHTML = `<div class="hanzi-row">${clickableHanzi(word.hanzi, 'prompt-hanzi')}</div>`;
   }
   promptDiv.className = isEnglishPrompt() ? 'prompt english-prompt' : 'prompt';
 }
@@ -2857,7 +2845,6 @@ function editCurrentWord() {
 
   returnToPractice = true;
   setEditOnlyUiVisible(true);
-  setRegenExamplesVisible(word);
   showView('add-word');
   addPinyinInput.focus();
 }
@@ -2880,7 +2867,6 @@ function editWordFromSearch(word: Word) {
   performHanziLookup(word.hanzi);
   returnToSearch = true;
   setEditOnlyUiVisible(true);
-  setRegenExamplesVisible(word);
   showView('add-word');
   addPinyinInput.focus();
 }
@@ -3192,31 +3178,6 @@ makeWordModeBtn.addEventListener('click', async () => {
   } catch (error) {
     showAddWordStatus(
       error instanceof Error ? error.message : 'Failed to convert progress',
-      'error'
-    );
-  }
-});
-
-regenExamplesBtn.addEventListener('click', async () => {
-  const hanzi = addHanziInput.value.trim();
-  if (!hanzi) {
-    return;
-  }
-  try {
-    const updated = await withButtonBusy(regenExamplesBtn, 'Regenerating…', () =>
-      regenerateExamples(hanzi)
-    );
-    if (updated) {
-      for (const q of [...questions, ...allQuestions, ...incorrectThisRound]) {
-        if (q.word.hanzi === hanzi) {
-          q.word.examples = updated.examples;
-        }
-      }
-    }
-    showAddWordStatus(`Regenerated examples for "${hanzi}"`, 'success');
-  } catch (error) {
-    showAddWordStatus(
-      error instanceof Error ? error.message : 'Failed to regenerate examples',
       'error'
     );
   }
@@ -4215,6 +4176,7 @@ const categorySuggestions = document.getElementById('category-suggestions')!;
 const aiCategoryChips = document.getElementById('ai-category-chips')!;
 const inferBtn = document.getElementById('infer-btn') as HTMLButtonElement;
 const aiNotesInput = document.getElementById('ai-notes') as HTMLTextAreaElement;
+const addExamplesInput = document.getElementById('add-examples') as HTMLTextAreaElement;
 const aiEnglishGroup = document.getElementById('ai-english-group')!;
 const aiEnglishList = document.getElementById('ai-english-list')!;
 const aiAssessment = document.getElementById('ai-assessment')!;
@@ -4527,6 +4489,28 @@ function setAiNotes(notes: string) {
   aiNotesInput.classList.toggle('ai-inferred', notes.trim() !== '');
 }
 
+/**
+ * The examples as text, one to a line, the three parts of each divided by a pipe.
+ *
+ * A line rather than a row of three boxes per example: the sentences arrive written and are
+ * usually read rather than edited, and when one is edited it is a word in the middle of it.
+ */
+function setExamplesField(examples: Example[]): void {
+  addExamplesInput.value = examples
+    .map((example) => [example.hanzi, example.pinyin, example.english].join(' | '))
+    .join('\n');
+  addExamplesInput.classList.toggle('ai-inferred', examples.length > 0);
+}
+
+/** What the field says, dropping any line that does not give all three parts */
+function readExamplesField(): Example[] {
+  return addExamplesInput.value
+    .split('\n')
+    .map((line) => line.split('|').map((part) => part.trim()))
+    .filter((parts) => parts.length === 3 && parts.every((part) => part !== ''))
+    .map(([hanzi, pinyin, english]) => ({ hanzi, pinyin, english }));
+}
+
 /** Drop the "filled in by AI" badges (the labels themselves are kept — they are stored) */
 function clearInferMarks() {
   inferredEnglish = new Set();
@@ -4591,6 +4575,10 @@ function mergeInferred(list: TranslationList, values: string[], marks: Set<strin
 
 function applyInference(result: InferResponse) {
   setAiNotes(result.notes);
+  // Examples the learner has already edited are not thrown away by a fresh inference
+  if (readExamplesField().length === 0) {
+    setExamplesField(result.examples);
+  }
   addPinyinInput.value = result.pinyin;
   inferredPinyin = result.pinyin;
   addPinyinInput.classList.add('ai-inferred');
@@ -4934,7 +4922,6 @@ async function performHanziLookup(hanzi: string) {
       setQueueAsNewDisabled(alreadyQueued);
       addWordBtn.textContent = 'Save';
       setEditOnlyUiVisible(true);
-      setRegenExamplesVisible(existing);
       setSynonymValues(synonyms);
       setProgressActionsEnabled(maxBucket !== null, isSingleHanzi(existing.hanzi));
       addPinyinInput.value = existing.pinyin;
@@ -4946,6 +4933,7 @@ async function performHanziLookup(hanzi: string) {
       setAiCategories(existing.aiCategories ?? []);
       setAiEnglish(existing.aiEnglish ?? []);
       setAiNotes(existing.aiNotes ?? '');
+      setExamplesField(existing.examples ?? []);
       clearInferMarks();
 
       const infoParts: string[] = [];
@@ -4970,6 +4958,7 @@ async function performHanziLookup(hanzi: string) {
       setAiCategories([]);
       setAiEnglish([]);
       setAiNotes('');
+      setExamplesField([]);
       clearInferMarks();
       const rankParts: string[] = [];
       if (wordRank != null) rankParts.push(`word #${wordRank}`);
@@ -5030,6 +5019,7 @@ addHanziInput.addEventListener('input', () => {
     setAiCategories([]);
     setAiEnglish([]);
     setAiNotes('');
+    setExamplesField([]);
     clearInferMarks();
     cedictEntries.classList.add('hidden');
     wordInfoDiv.classList.add('hidden');
@@ -5102,7 +5092,8 @@ addWordBtn.addEventListener('click', async () => {
         synonymValues.map((syn) => syn.hanzi),
         aiCategoryValues,
         aiEnglishValues,
-        aiNotesInput.value.trim()
+        aiNotesInput.value.trim(),
+        readExamplesField()
       );
       showAddWordStatus(`Updated "${hanzi}" successfully!`, 'success');
 
@@ -5140,7 +5131,8 @@ addWordBtn.addEventListener('click', async () => {
         queueAsNewCb.checked,
         aiCategoryValues,
         aiEnglishValues,
-        aiNotesInput.value.trim()
+        aiNotesInput.value.trim(),
+        readExamplesField()
       );
       if (added.warnings && added.warnings.length > 0) {
         showAddWordStatus(`Added "${hanzi}", but: ${added.warnings.join('; ')}`, 'error');
@@ -5161,6 +5153,7 @@ addWordBtn.addEventListener('click', async () => {
     setAiCategories([]);
     setAiEnglish([]);
     setAiNotes('');
+    setExamplesField([]);
     clearInferMarks();
     cedictEntries.classList.add('hidden');
     wordInfoDiv.classList.add('hidden');
@@ -5596,7 +5589,6 @@ const sentenceSummary = document.getElementById('sentence-summary')!;
 const sentenceSummaryStats = document.getElementById('sentence-summary-stats')!;
 const sentencePoolInfo = document.getElementById('sentence-pool-info')!;
 const sentenceCountInput = document.getElementById('sentence-count') as HTMLInputElement;
-const sentenceLongToggle = document.getElementById('sentence-long') as HTMLInputElement;
 const sentenceLevelsRow = document.getElementById('sentence-levels')!;
 const sentenceSourceInputs = document.querySelectorAll<HTMLInputElement>(
   'input[name="sentence-source"]'
@@ -5732,7 +5724,6 @@ function openSentenceView(): void {
 function showSentenceSetup(): void {
   showSentencePart('setup');
   sentenceCountInput.value = String(savedSentenceCount());
-  sentenceLongToggle.checked = localStorage.getItem('sentenceLong') === 'true';
   const saved = localStorage.getItem('sentenceSource');
   sentenceSourceInputs.forEach((input) => {
     input.checked = input.value === (saved ?? 'words');
@@ -5746,13 +5737,9 @@ function showSentenceSetup(): void {
   void refreshSentencePoolInfo();
 }
 
-/**
- * Said on the setup screen because the pool grows as words are learned, and because how much the
- * longer sentences add to it is exactly what the toggle beneath is asking about.
- */
+/** Said on the setup screen because the pool grows as words are learned */
 let sentencePoolCounts: {
-  medium: number;
-  long: number;
+  sentences: number;
   review: number;
   written: Record<number, number>;
 } | null = null;
@@ -5761,13 +5748,10 @@ function showSentencePoolInfo(): void {
   if (!sentencePoolCounts) {
     return;
   }
-  const { medium, long, review, written } = sentencePoolCounts;
+  const { sentences, review, written } = sentencePoolCounts;
   const source = sentenceSource();
 
-  // Each sub-option belongs to one source and says nothing about the others. Length is not why
-  // a sentence went wrong, and a written round has no tiers to choose between.
-  sentenceLongToggle.disabled = source !== 'words';
-  sentenceLongToggle.closest('.sentence-option')?.classList.toggle('disabled', source !== 'words');
+  // The levels belong to the written round and say nothing about the other two sources
   sentenceLevelsRow.classList.toggle('disabled', source !== 'hsk');
 
   if (source === 'hsk') {
@@ -5782,7 +5766,7 @@ function showSentencePoolInfo(): void {
   }
 
   const reviewing = source === 'review';
-  const total = reviewing ? review : medium + (sentenceLongToggle.checked ? long : 0);
+  const total = reviewing ? review : sentences;
   if (total > 0) {
     sentencePoolInfo.textContent =
       (reviewing
@@ -5810,10 +5794,8 @@ async function startSentenceRound(): Promise<void> {
     Math.max(parseInt(sentenceCountInput.value, 10) || 0, 1),
     MAX_SENTENCE_ROUND
   );
-  const includeLong = sentenceLongToggle.checked;
   const source = sentenceSource();
   localStorage.setItem('sentenceCount', String(count));
-  localStorage.setItem('sentenceLong', String(includeLong));
   localStorage.setItem('sentenceSource', source);
   localStorage.setItem('sentenceLevels', [...sentenceLevels].join(','));
   try {
@@ -5822,7 +5804,7 @@ async function startSentenceRound(): Promise<void> {
     const result = await withButtonBusy(sentenceStartBtn, '…', () =>
       source === 'hsk'
         ? generateSentenceRound(Math.min(count, MAX_WRITTEN_ROUND), [...sentenceLevels])
-        : getSentenceQuestions(count, includeLong, source === 'review')
+        : getSentenceQuestions(count, source === 'review')
     );
     if (!result) {
       return;
@@ -6152,7 +6134,6 @@ sentenceLevelsRow.querySelectorAll('.count-preset').forEach((btn) => {
   });
 });
 
-sentenceLongToggle.addEventListener('change', showSentencePoolInfo);
 sentenceSourceInputs.forEach((input) => input.addEventListener('change', showSentencePoolInfo));
 sentenceStartBtn.addEventListener('click', () => void startSentenceRound());
 sentenceCountInput.addEventListener('keydown', (e) => {
