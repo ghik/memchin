@@ -1,0 +1,28 @@
+/* Practice action buttons (Next + Edit) */
+.practice-actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.practice-actions .primary-btn {
+  flex: 1;
+}
+
+.edit-word-btn {
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-3);
+  background: var(--surface-3);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+
+.edit-word-btn:hover {
+  background: var(--border-2);
+}
+

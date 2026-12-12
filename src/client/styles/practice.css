@@ -1,0 +1,244 @@
+/* Practice Screen */
+.progress-bar {
+  text-align: center;
+  margin-bottom: 30px;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+/* How the session is going, beside where it has got to */
+.tally {
+  margin-left: 10px;
+  white-space: nowrap;
+}
+
+.tally-right,
+.tally-wrong,
+.tally-percent {
+  margin-left: 8px;
+  font-weight: 600;
+}
+
+.tally-percent {
+  color: var(--text-3);
+}
+
+.tally-right {
+  color: #28a745;
+}
+
+.tally-wrong {
+  color: #dc3545;
+}
+
+.quit-actions {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 30px;
+}
+
+.quit-btn {
+  background: none;
+  border: none;
+  color: var(--text-5);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.quit-btn:hover {
+  color: #e74c3c;
+}
+
+/*
+ * A screen that asks a question with an answer box under it — word practice and sentence
+ * practice alike. Both read down the page with the question and the answer sharing one place
+ * in it: the question is there while you answer, the answer takes its place once you have. The
+ * rules below only trim the controls for a desktop; a phone keeps them at finger size.
+ */
+@media (min-width: 900px) {
+  /* The box on its own line with its buttons underneath, all of it centred under the question */
+  .answer-flow .answer-section {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 0;
+  }
+
+  .answer-flow .answer-buttons {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Answers are a word or a few syllables, so the box is sized for one rather than for a line */
+  .answer-flow .answer-section input {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 340px;
+    padding: 10px 14px;
+    font-size: 17px;
+    border-width: 1px;
+  }
+
+  /*
+   * A sentence is not a word. A long example runs to thirty characters, so the box drops the
+   * word-sized cap entirely and takes the full width the card leaves it.
+   */
+  .answer-flow#sentence-screen .answer-section input {
+    max-width: none;
+  }
+
+  /*
+   * One size for every button under the box, before answering and after: Submit and I don't
+   * know give way to Next, Edit word and Reset word in the same place, at the same weight.
+   */
+  .answer-flow .answer-buttons .primary-btn,
+  .answer-flow .answer-buttons .secondary-btn,
+  .answer-flow .practice-actions .primary-btn,
+  .answer-flow .practice-actions .edit-word-btn {
+    padding: 8px 16px;
+    font-size: 14px;
+  }
+
+  /* .primary-btn is width: 100%, which in a flex row makes a button claim the line on its own */
+  .answer-flow .answer-buttons .primary-btn,
+  .answer-flow .practice-actions .primary-btn {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  /* Try again and Synonym, and the search one of them opens, sit with the rest of the buttons */
+  .answer-flow .feedback-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  /* The margin those buttons carry for sitting inline in a sentence is the gap's job here */
+  .answer-flow .feedback-actions .synonym-btn {
+    margin-left: 0;
+  }
+
+  .answer-flow .feedback-actions .synonym-input-row {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* The same 12px under the box that .answer-section leaves for the row being replaced */
+  .answer-flow .practice-actions {
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    margin-bottom: 0;
+  }
+}
+
+/*
+ * The question is asked in the brush form — the hand the character is written by, which is what
+ * a learner is being asked to recognise, and which the revealed answer repeats. The system's face
+ * is kept for the small print: sentences, lists, the character breakdown. Those are read, and the
+ * examples under a question say so for themselves further down.
+ */
+.prompt {
+  font-family: var(--font-latin), var(--font-handwritten);
+  text-align: center;
+  font-size: 48px;
+  margin-bottom: 40px;
+  min-height: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.prompt.english-prompt {
+  font-size: 24px;
+}
+
+/*
+ * The question's glosses. A gloss written to tell a word from its near-synonyms is prose, so it
+ * has to be allowed to wrap — .translation-item is nowrap for the inline lists elsewhere — and
+ * held to a measure rather than running to the card's edges.
+ */
+.prompt-glosses {
+  display: inline-block;
+  max-width: 34em;
+}
+
+.prompt-glosses .translation-item {
+  white-space: normal;
+}
+
+/* Brackets illustrate the gloss; they should not read at the same weight as it */
+.gloss-aside {
+  font-size: 0.82em;
+  color: var(--text-3);
+}
+
+/* Sentence practice asks what to practise, and how much of it, before it starts a round */
+.sentence-pool-info {
+  color: var(--text-3);
+  margin-bottom: 16px;
+}
+
+/* Two classes, to outweigh the label.checkbox-label rule that zeroes the margin */
+.checkbox-label.sentence-option {
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.checkbox-label.sentence-option.disabled {
+  opacity: 0.45;
+}
+
+/* The options that only apply to the source above them */
+.sentence-suboption {
+  margin-left: 28px;
+}
+
+.sentence-levels {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 20px;
+}
+
+.sentence-levels.disabled {
+  opacity: 0.45;
+}
+
+.sentence-levels .count-preset {
+  width: 34px;
+}
+
+.sentence-levels .count-preset.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+
+.sentence-summary-of {
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.prompt-categories {
+  margin-top: 15px;
+  font-size: 0.65em;
+}
+
+.prompt-rank {
+  margin-top: 4px;
+  font-size: 0.6em;
+  color: var(--text-4);
+}
+
+/* Handwriting gives the reading above the meaning, the two of them standing in for the hanzi */
+.prompt-pinyin {
+  margin-bottom: 8px;
+  color: var(--text-2);
+}
+

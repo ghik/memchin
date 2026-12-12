@@ -1,0 +1,246 @@
+body.dark .feedback.correct {
+  background: #1a4d2e;
+  color: #6fcf97;
+}
+
+body.dark .feedback.incorrect {
+  background: #4d1a1e;
+  color: #f47c82;
+}
+
+body.dark .feedback.synonym {
+  background: #4d3d00;
+  color: #f0c040;
+}
+
+.answer-section {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.answer-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+/*
+ * Answering hides the two buttons one by one, which would leave the row itself in place still
+ * claiming its share of the gap, and the buttons that replace them would sit lower than the
+ * ones they replace. With both gone the row goes too.
+ */
+.answer-buttons:not(:has(button:not(.hidden))) {
+  display: none;
+}
+
+.answer-section input {
+  flex: 1;
+  padding: 12px;
+  font-size: 18px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+}
+
+.answer-section input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.answer-section .primary-btn {
+  width: auto;
+  padding: 12px 24px;
+}
+
+.answer-section input.recording {
+  border-color: #dc3545;
+  background: #fff5f5;
+  animation: recording-pulse 1.5s ease-in-out infinite;
+}
+
+.answer-section input.has-audio {
+  border-color: #28a745;
+  background: #f0fff0;
+}
+
+.answer-section input.assessing {
+  border-color: #ffc107;
+  background: #fffdf0;
+  animation: assessing-pulse 1s ease-in-out infinite;
+}
+
+.answer-section input.invalid,
+.answer-section input.invalid:focus {
+  border-color: #dc3545 !important;
+  background: #fff5f5 !important;
+}
+
+body.dark .answer-section input.recording {
+  background: #2d1014;
+}
+
+body.dark .answer-section input.has-audio {
+  background: #0d2d14;
+}
+
+body.dark .answer-section input.assessing {
+  background: #2d2200;
+}
+
+body.dark .answer-section input.invalid,
+body.dark .answer-section input.invalid:focus {
+  background: #2d1014 !important;
+}
+
+@keyframes assessing-pulse {
+  0%, 100% { border-color: #ffc107; }
+  50% { border-color: #ffe082; }
+}
+
+@keyframes recording-pulse {
+  0%, 100% { border-color: #dc3545; }
+  50% { border-color: #f5a0a0; }
+}
+
+.feedback {
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.feedback.correct {
+  background: #d4edda;
+  color: #155724;
+}
+
+.feedback.incorrect {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.feedback.synonym {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.synonym-btn {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 4px 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--btn-due-color);
+  background: var(--btn-due-bg);
+  border: 1px solid var(--btn-due-border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.synonym-btn:hover {
+  background: var(--btn-due-bg-hover);
+}
+
+.synonym-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.synonym-input-row .primary-btn {
+  width: auto;
+}
+
+.synonym-search-container {
+  position: relative;
+  flex: 1;
+}
+
+.synonym-search-hint {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--text-3);
+}
+
+.synonym-hanzi-input {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 16px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+}
+
+.synonym-hanzi-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.feedback .correct-answer {
+  margin-top: 10px;
+  font-weight: 500;
+}
+
+/*
+ * Set like the question's hanzi — weight 300 in the body font, not the 500 the answer block
+ * carries — but a size down from its 48px, since here it shares the line with the pinyin.
+ */
+.answer-hanzi {
+  /* The character itself, in the hand it is written by, as the question showed it */
+  font-family: var(--font-handwritten);
+  font-size: 42px;
+  font-weight: 300;
+  line-height: 1.2;
+}
+
+.answer-pinyin {
+  color: var(--text-2);
+}
+
+.answer-english {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-3);
+  font-style: italic;
+}
+
+.answer-categories {
+  margin-top: 6px;
+}
+
+.answer-category {
+  display: inline-block;
+  background: var(--border-2);
+  color: var(--text-2);
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.75em;
+  margin-right: 4px;
+}
+
+.answer-category.ai-category {
+  background: var(--ai-bg);
+  color: var(--ai-color);
+}
+
+.answer-category.ai-category .ai-mark {
+  margin-right: 3px;
+}
+
+/* Sentences are there to be read, so they keep the face the rest of the page is set in */
+.example-hint {
+  font-family: var(--font-latin), sans-serif;
+  margin-top: 15px;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.example-sentence {
+  margin-top: 10px;
+  font-size: 0.9em;
+  line-height: 1.6;
+}
+

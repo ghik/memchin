@@ -1,0 +1,117 @@
+.add-word-aux-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  align-items: stretch;
+}
+
+.aux-btn {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 500;
+  color: var(--text-3);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  cursor: pointer;
+  box-sizing: border-box;
+  white-space: nowrap;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.aux-btn:hover:not(:disabled) {
+  background: var(--border-2);
+}
+
+.aux-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.add-word-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+  align-items: stretch;
+  justify-content: flex-end;
+}
+
+.add-word-actions .primary-btn,
+.add-word-actions .cancel-btn {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 8px 18px;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+
+.add-word-actions .cancel-btn {
+  color: var(--text-3);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+}
+
+.add-word-actions .cancel-btn:hover {
+  background: var(--border-2);
+}
+
+.danger-btn {
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #dc3545;
+  background: var(--surface);
+  border: 1px solid #dc3545;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+
+.danger-btn:hover {
+  background: #f8d7da;
+}
+
+body.dark .danger-btn:hover {
+  background: #4d1a1e;
+}
+
+.add-word-status {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.add-word-status.success {
+  background: #d4edda;
+  color: #155724;
+}
+
+.add-word-status.error {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+body.dark .add-word-status.success {
+  background: #1a4d2e;
+  color: #6fcf97;
+}
+
+body.dark .add-word-status.error {
+  background: #4d1a1e;
+  color: #f47c82;
+}
+

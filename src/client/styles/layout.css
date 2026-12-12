@@ -1,0 +1,116 @@
+/* Main content */
+.main-content {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: 60px 30px 30px;
+  min-height: 0;
+}
+
+.screen {
+  display: none;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 4px 20px var(--shadow);
+  max-width: 700px;
+  width: 100%;
+  padding: 30px;
+  align-self: flex-start;
+  max-height: 100%;
+  min-height: 0;
+}
+
+.screen.active {
+  display: block;
+  overflow-y: auto;
+}
+
+h1, h2 {
+  text-align: center;
+  margin-bottom: 30px;
+  color: var(--text);
+}
+
+h1 {
+  font-size: 28px;
+}
+
+h2 {
+  font-size: 24px;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+label.checkbox-label.disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+label.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 0;
+  cursor: pointer;
+  font-weight: normal;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+body.dark input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+
+.primary-btn {
+  width: 100%;
+  padding: 14px;
+  font-size: 18px;
+  font-weight: 600;
+  color: white;
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.primary-btn:hover {
+  background: var(--accent-hover);
+}
+
+.primary-btn:disabled {
+  background: var(--text-4);
+  cursor: not-allowed;
+}
+
+.secondary-btn {
+  padding: 14px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-3);
+  background: var(--surface-3);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.secondary-btn:hover {
+  background: var(--border-2);
+}
+

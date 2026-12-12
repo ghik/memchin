@@ -1,0 +1,256 @@
+/* Preview / Browse sections */
+.browse-section {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-2);
+}
+
+.preview-section {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.preview-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.preview-header .practice-selected-btn {
+  margin-left: auto;
+}
+
+.preview-header .primary-btn,
+.preview-header .secondary-btn {
+  width: auto;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.browse-action-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.preview-select-all,
+.preview-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-3);
+  cursor: pointer;
+  font-weight: normal;
+}
+
+.preview-sort-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.preview-sort-opt {
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-3);
+  background: var(--surface-3);
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.preview-sort-opt + .preview-sort-opt {
+  border-left: 1px solid var(--border);
+}
+
+.preview-sort-opt:hover:not(.active) {
+  background: var(--border-2);
+}
+
+.preview-sort-opt.active {
+  background: var(--accent);
+  color: #fff;
+  cursor: default;
+}
+
+.preview-word {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.preview-word:hover {
+  background: var(--surface-2);
+}
+
+.preview-word:last-child {
+  border-bottom: none;
+}
+
+.preview-checkbox {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  cursor: pointer;
+  align-self: center;
+}
+
+.preview-hanzi {
+  font-size: 1.2em;
+  white-space: nowrap;
+}
+
+/* What the AI chose, spelled out because most of the picks are on some other page */
+.preview-picked {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.preview-picked-label {
+  display: block;
+  color: var(--text-3);
+  margin-bottom: 4px;
+}
+
+.preview-picked-word {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  padding: 2px 0;
+}
+
+.preview-pinyin {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.preview-english {
+  color: var(--text-3);
+}
+
+.preview-polish,
+.search-polish {
+  color: var(--text-4);
+  font-style: italic;
+}
+
+.translations.polish {
+  color: var(--text-3);
+  font-style: italic;
+}
+
+.prompt-polish,
+.answer-polish {
+  margin-top: 4px;
+  font-style: italic;
+  color: var(--text-3);
+}
+
+/* Secondary translations read smaller than the line they belong to. The prompt sets its own
+   large font, so it needs a much bigger reduction than the answer, which is already at body
+   size. */
+.prompt .prompt-polish {
+  font-size: 0.65em;
+}
+
+.feedback .answer-polish {
+  font-size: 0.8em;
+}
+
+.english-sep {
+  color: var(--btn-review-color);
+}
+.translation-item {
+  white-space: nowrap;
+}
+
+/* Inferred glosses read as part of the same list; only the colour says where they came from */
+.translation-item.inferred {
+  color: var(--ai-color);
+}
+
+.preview-rank {
+  color: var(--text-5);
+  font-size: 0.85em;
+}
+
+.preview-categories {
+  margin-left: 4px;
+}
+
+.preview-queued {
+  color: #e67e22;
+  font-size: 0.8em;
+  font-weight: 600;
+  background: #fef3e2;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+body.dark .preview-queued {
+  background: #3d2800;
+  color: #f0a040;
+}
+
+.preview-dismiss-btn {
+  background: none;
+  border: none;
+  color: var(--text-4);
+  cursor: pointer;
+  font-size: 0.8em;
+  padding: 1px 4px;
+  vertical-align: middle;
+}
+
+.preview-dismiss-btn:hover {
+  color: var(--text-1);
+}
+
+.preview-empty {
+  text-align: center;
+  color: var(--text-4);
+  padding: 10px;
+}
+
+.preview-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 12px;
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.preview-pagination .secondary-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+.preview-page-info {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.page-size-select {
+  font-size: 13px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text-2);
+  cursor: pointer;
+}
+

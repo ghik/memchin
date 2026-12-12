@@ -1,0 +1,157 @@
+/*
+ * Handwriting answers on a pad instead of in the box: the box and Submit go, since the last
+ * stroke is the submission, and the pad stands centred over I don't know.
+ */
+#practice-screen.handwriting #answer-input,
+#practice-screen.handwriting #submit-btn {
+  display: none;
+}
+
+/* The ink pad keeps Submit: the answer is in when the learner says it is, not at the last stroke */
+#practice-screen.inkwriting #answer-input {
+  display: none;
+}
+
+#practice-screen.handwriting .answer-section,
+#practice-screen.inkwriting .answer-section {
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+/* The learner's own writing, shown back in the answer under the strokes it was aiming at */
+.written-ink {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+/* The strip the word is written on */
+.ink-pad {
+  /* Full width even while empty, so the strip can be sized to the room before it exists */
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* It is written on, so a pen or a finger must not scroll or zoom the page instead */
+.ink-pad,
+.ink-sheet {
+  touch-action: none;
+}
+
+.ink-stroke {
+  fill: none;
+  stroke: var(--accent);
+  /*
+   * Thinner than the brush on the stroke-order pad, where one character fills a square of its
+   * own: here a whole word shares the strip, so a character is drawn smaller and a wide stroke
+   * closes up its gaps — which is also what the recogniser reads it by, and what the answer
+   * shows back at a fraction of the size.
+   */
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ink-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/*
+ * The pad and its buttons have to fit a phone screen without scrolling, and the prompt's
+ * headline spacing is what used up the room: handwriting states a reading and a meaning, which
+ * need neither the 80px floor nor the 40px gap that a single large hanzi does.
+ */
+#practice-screen.handwriting .prompt,
+#practice-screen.inkwriting .prompt {
+  min-height: 0;
+  margin-bottom: 14px;
+}
+
+/*
+ * The answer carries on under the buttons, so the gap below them belongs to the panel that
+ * follows — and is the same at either width, where the row's own bottom margin is not.
+ */
+/* Try again, offered under the pad when a stroke goes wrong, sits with the pad over it */
+#practice-screen.handwriting .feedback-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+#practice-screen.handwriting .practice-actions,
+#practice-screen.inkwriting .practice-actions {
+  margin-bottom: 0;
+}
+
+#practice-screen.handwriting #answer-details,
+#practice-screen.inkwriting #answer-details {
+  margin-top: 12px;
+}
+
+#practice-screen.handwriting .quit-actions,
+#practice-screen.inkwriting .quit-actions {
+  margin-top: 16px;
+}
+
+/* Strokes are drawn on it, so a pen or a finger must not scroll or zoom the page instead */
+.writing-pad {
+  width: 100%;
+  max-width: 180px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.writing-grid {
+  display: block;
+  margin: 0 auto;
+  background: var(--input-bg);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--border);
+}
+
+.writing-grid line {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+/* The answer's own copy of the word, written out in order, a square per character */
+/* The squares sit flush, as the ruled squares of a practice sheet do */
+.stroke-order {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  margin: 12px auto;
+}
+
+/*
+ * The auto margin that centres a single pad shares the spare width out between them when there
+ * are several, which is the space that outlived the gap being taken off this row.
+ */
+.stroke-order .writing-grid {
+  margin: 0;
+}
+
+/*
+ * A size above the 48px the rest of the prompt is set in, because 楷体 draws smaller than the
+ * printed face at the same size — a brush stroke leaves more air inside the character.
+ */
+.hanzi-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  font-weight: 300;
+  font-size: 56px;
+  color: var(--hanzi-prompt);
+}
+

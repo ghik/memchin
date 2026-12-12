@@ -1,0 +1,340 @@
+.breakdown-tree,
+.breakdown-tree ul {
+  list-style: none;
+}
+
+.breakdown-tree {
+  margin-top: 12px;
+  padding: 10px 15px;
+  background: var(--surface-2);
+  border-radius: 6px;
+  font-size: 0.85em;
+  text-align: left;
+}
+
+.tree-children {
+  margin-left: 20px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.tree-node {
+  position: relative;
+  padding: 3px 0;
+}
+
+.tree-components-toggle {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  font-size: 0.7em;
+  line-height: 1;
+  color: var(--text-4);
+  cursor: pointer;
+  transition: transform 0.15s, color 0.15s;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+}
+
+.tree-components-toggle:hover {
+  color: var(--accent);
+}
+
+.tree-components-toggle.expanded {
+  transform: rotate(90deg);
+}
+
+.tree-children > .tree-node::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 16px;
+  width: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.containing-words {
+  margin-top: 12px;
+  padding: 10px 15px;
+  background: var(--surface-2);
+  border-radius: 6px;
+  font-size: 0.85em;
+}
+
+.containing-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: var(--text-2);
+}
+
+.containing-word {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.containing-hanzi {
+  font-size: 1.1em;
+}
+
+.containing-pinyin {
+  color: var(--text-3);
+}
+
+.containing-english {
+  color: var(--text-4);
+}
+
+.tree-hanzi-root,
+.tree-hanzi {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
+  font-size: 1.3em;
+  font-family: 'BabelStone Han', sans-serif;
+}
+
+.tree-hanzi {
+  color: var(--text-2);
+}
+
+.tree-traditional {
+  flex: 0 0 1.1em;
+  text-align: center;
+  color: var(--text);
+  font-weight: 300;
+}
+
+.tree-simplified {
+  flex: 0 0 auto;
+}
+
+.tree-pinyin {
+  color: var(--accent);
+  margin-right: 4px;
+}
+
+.tree-meaning {
+  color: var(--text-3);
+}
+.tree-meaning .translation-item {
+  white-space: normal;
+}
+
+.tree-children .tree-pinyin {
+  color: var(--accent);
+  opacity: 0.8;
+}
+
+.tree-children .tree-meaning {
+  color: var(--text-4);
+}
+
+.tree-alt-toggle {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  font-size: inherit;
+  line-height: 1;
+  color: var(--text-4);
+  cursor: pointer;
+  transition: transform 0.15s, color 0.15s;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+}
+
+.tree-alt-toggle:hover {
+  color: var(--accent);
+}
+
+.tree-alt-toggle.expanded {
+  transform: rotate(90deg);
+}
+
+.translation-more {
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  padding: 0 6px;
+  margin: 0 2px 0 6px;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--accent);
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  height: 1.4em;
+}
+
+.translation-more:hover {
+  background: var(--accent);
+  color: var(--surface);
+  border-color: var(--accent);
+}
+
+.translation-item-more {
+  background: none;
+  border: none;
+  padding: 0 3px;
+  margin: 0;
+  font: inherit;
+  font-weight: 400;
+  color: var(--accent);
+  cursor: pointer;
+  border-radius: 3px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.translation-item-more:hover {
+  background: var(--surface-3);
+}
+
+.grammar-badge {
+  position: relative;
+  font-style: italic;
+  color: var(--grammar-tag);
+  margin: 0 0.25em 0 2px;
+  cursor: help;
+}
+
+.grammar-badge:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--surface-3);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.cedict-ref {
+  white-space: nowrap;
+}
+
+.cedict-ref-hanzi {
+  margin-right: 3px;
+}
+
+.cedict-ref-pinyin {
+  color: var(--accent);
+}
+
+.translation-tooltip {
+  position: fixed;
+  background: var(--surface);
+  color: var(--text-3);
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.85em;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  max-width: 420px;
+  width: max-content;
+  pointer-events: none;
+  z-index: 10000;
+  box-shadow: 0 2px 8px var(--shadow);
+}
+
+.char-tooltip {
+  position: fixed;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-family: 'BabelStone Han', sans-serif;
+  font-size: 5rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3em;
+  pointer-events: none;
+  z-index: 10000;
+  box-shadow: 0 4px 16px var(--shadow);
+  white-space: nowrap;
+}
+
+.char-tooltip-trad {
+  color: var(--text);
+  font-weight: 300;
+}
+
+.char-tooltip-simp {
+  color: var(--text-2);
+}
+
+.tree-alternates {
+  margin: 2px 0 4px 0;
+}
+
+.tree-row,
+.tree-alt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tree-alt {
+  padding: 1px 0;
+}
+
+.tree-prefix-mirror {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.tree-toggle-placeholder {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ex-hanzi {
+  font-size: 1.1em;
+  color: var(--text);
+}
+
+.clickable-hanzi {
+  cursor: pointer;
+  transition: color 0.2s, text-shadow 0.2s;
+}
+
+.clickable-hanzi:hover {
+  color: var(--accent);
+  text-shadow: 0 0 1px rgba(74, 144, 217, 0.3);
+}
+
+.ex-pinyin {
+  color: var(--accent);
+}
+
+.ex-english {
+  color: var(--text-3);
+  font-style: italic;
+}
+

@@ -1,0 +1,36 @@
+/* Grading a sentence takes a few seconds; the wait sits where the verdict will land */
+.feedback.pending {
+  background: var(--surface-3);
+  color: var(--text-3);
+}
+
+/* A verdict is two or three sentences of prose, which reads badly centred as a word does */
+.feedback .verdict {
+  display: block;
+  font-weight: 600;
+}
+
+.feedback .explanation,
+.feedback .sentence-suggestion,
+.feedback .sentence-word,
+.feedback .sentence-alternatives,
+.feedback .sentence-reference {
+  display: block;
+  margin-top: 8px;
+  text-align: left;
+}
+
+/* More than one sentence under the same label, so they need to sit one per line under it */
+.feedback .sentence-alternatives .ex-hanzi {
+  display: block;
+  margin-left: 3.2em;
+}
+
+.feedback .sentence-alternatives .sentence-label {
+  float: left;
+}
+
+.feedback .sentence-label {
+  color: var(--text-3);
+  margin-right: 6px;
+}

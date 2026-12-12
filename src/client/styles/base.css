@@ -1,0 +1,129 @@
+@font-face {
+  font-family: 'BabelStone Han';
+  src: url('../fonts/babelstone-han.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --bg: #f5f5f5;
+  --surface: #ffffff;
+  --surface-2: #f8f9fa;
+  --surface-3: #f0f0f0;
+  --border: #ddd;
+  --border-2: #e9ecef;
+  --text: #333;
+  --text-2: #555;
+  --text-3: #666;
+  --text-4: #888;
+  --text-5: #999;
+  --sidebar-bg: #2c3e50;
+  --sidebar-hover: #34495e;
+  --sidebar-text: #adb5bd;
+  --accent: #4a90d9;
+  --accent-hover: #3a7bc8;
+  --grammar-tag: #5b3ea1;
+  --ai-color: #5b3ea1;
+  --ai-bg: #f3effb;
+  --ai-bg-hover: #e7dff6;
+  --ai-border: #c4b5e0;
+  --input-bg: #ffffff;
+  --shadow: rgba(0, 0, 0, 0.1);
+  --btn-review-bg: #e8f0fe;
+  --btn-review-bg-hover: #d0e2fc;
+  --btn-review-color: #1a56b0;
+  --btn-review-border: #a8c0f0;
+  --btn-random-bg: #ede8f5;
+  --btn-random-bg-hover: #ddd4ec;
+  --btn-random-color: #5b3ea1;
+  --btn-random-border: #c4b5e0;
+  --btn-due-bg: #fff3cd;
+  --btn-due-bg-hover: #ffe69c;
+  --btn-due-color: #856404;
+  --btn-due-border: #ffc107;
+  --btn-preview-bg: #e8f4fd;
+  --btn-preview-bg-hover: #cce5ff;
+  --btn-preview-color: #1a73e8;
+  --btn-preview-border: #b8daff;
+  --btn-browse-bg: #f0faf0;
+  --btn-browse-bg-hover: #d4edda;
+  --btn-browse-color: #1a6b3a;
+  --btn-browse-border: #a8d5b5;
+  /*
+   * The two faces in play. The first carries no Han characters at all, which is what lets a rule
+   * put the other behind it: the English stays in the system's face and the hanzi fall through to
+   * the Chinese one named next.
+   */
+  --font-latin: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto;
+  /* 楷体, the brush form characters are written by hand in */
+  --font-handwritten: 'Kaiti SC', 'Kaiti TC', 'KaiTi', 'STKaiti', serif;
+  /* The ink the question is written in: darker and cooler than the text around it */
+  --hanzi-prompt: #24406e;
+}
+
+body.dark {
+  --hanzi-prompt: #a8bde6;
+  --bg: #1a1b2e;
+  --surface: #242538;
+  --surface-2: #1e1f32;
+  --surface-3: #2a2b40;
+  --border: #3a3b55;
+  --border-2: #32334c;
+  --text: #e1e2f0;
+  --text-2: #b0b1cc;
+  --text-3: #9899b8;
+  --text-4: #7778a0;
+  --text-5: #5d5e80;
+  --sidebar-bg: #111120;
+  --sidebar-hover: #1e1f32;
+  --sidebar-text: #8889a8;
+  --accent: #5ba3e8;
+  --accent-hover: #4a90d9;
+  --grammar-tag: #b89de0;
+  --ai-color: #b89de0;
+  --ai-bg: #2a1f40;
+  --ai-bg-hover: #352852;
+  --ai-border: #5a3ea8;
+  --input-bg: #1e1f32;
+  --shadow: rgba(0, 0, 0, 0.4);
+  --btn-review-bg: #1a2d4a;
+  --btn-review-bg-hover: #1f3a5f;
+  --btn-review-color: #7ab3e8;
+  --btn-review-border: #2d5080;
+  --btn-random-bg: #2a1f40;
+  --btn-random-bg-hover: #352852;
+  --btn-random-color: #b89de0;
+  --btn-random-border: #5a3ea8;
+  --btn-due-bg: #3d2800;
+  --btn-due-bg-hover: #4d3300;
+  --btn-due-color: #f0c040;
+  --btn-due-border: #7a5800;
+  --btn-preview-bg: #1a2d4a;
+  --btn-preview-bg-hover: #1f3a5f;
+  --btn-preview-color: #7ab3e8;
+  --btn-preview-border: #2d5080;
+  --btn-browse-bg: #1a2d1a;
+  --btn-browse-bg-hover: #1f3d1f;
+  --btn-browse-color: #7ac87a;
+  --btn-browse-border: #2d5c2d;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-latin), sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  height: 100vh;
+}
+
