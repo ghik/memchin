@@ -254,14 +254,16 @@ export function offerMixUp(question: PracticeQuestion, suggestions: SimilarEntry
 
   const record = async (hanzi: string) => {
     try {
-      await addSimilarCharacter(question.word.hanzi, hanzi);
+      const { added } = await addSimilarCharacter(question.word.hanzi, hanzi);
       // The round holds its own copy of the question, so the answer panel can say it at once —
       // and says it again when the word comes back in the correction round
       if (!question.similar.some((similar) => similar.hanzi === hanzi)) {
         question.similar = [...question.similar, { hanzi, pinyin: '', english: [] }];
       }
       revealAnswer(question, '✗ Incorrect');
-      appendFeedbackAction(`<span class="mixup-noted">✓ ${hanzi} noted as a mix-up</span>`);
+      appendFeedbackAction(
+        `<span class="mixup-noted">✓ ${hanzi} ${added ? 'noted as a mix-up' : 'was already noted'}</span>`
+      );
     } catch (error) {
       console.error('Failed to record the mix-up:', error);
       appendFeedbackAction(`<span class="error">Failed to record the mix-up</span>`);
@@ -289,7 +291,8 @@ export function offerMixUp(question: PracticeQuestion, suggestions: SimilarEntry
         setFeedbackActions('');
         void record(entry.hanzi);
       },
-      excluded: () => [question.word.hanzi, ...question.similar.map((similar) => similar.hanzi)],
+      // Characters already paired with this one stay in the suggestions; picking one says so
+      excluded: () => [question.word.hanzi],
       onNoMatch: (query) => {
         hint.textContent = `No learned word matches "${query}"`;
         hint.classList.remove('hidden');

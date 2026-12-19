@@ -79,12 +79,21 @@
 }
 
 .containing-word {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
   margin-bottom: 4px;
 }
 
+/*
+ * The panels themselves are set small, being a footnote to the answer, but the characters in them
+ * are the point of reading either one — a look-alike cannot be told apart at footnote size. Set
+ * at weight 300 like the answer's own hanzi, against the 500 the answer block carries, since at
+ * this size the block's weight reads as bold.
+ */
 .containing-hanzi {
-  font-size: 1.1em;
+  font-size: 1.7em;
+  font-weight: 300;
 }
 
 .containing-pinyin {

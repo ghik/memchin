@@ -443,7 +443,7 @@ export function formatAnswerParts(question: PracticeQuestion): { head: string; r
           `<span class="containing-word">${clickableHanzi(similar.hanzi, 'containing-hanzi')} <span class="containing-pinyin">(${similar.pinyin})</span> <span class="containing-english">${similar.english[0] ?? ''}</span></span>`
       )
       .join('');
-    result += `<div class="containing-words similar-words"><span class="containing-label">Mixed up with:</span>${items}</div>`;
+    result += `<div class="containing-words similar-words"><span class="containing-label">Similar:</span>${items}</div>`;
   }
 
   // Show containing words (character mode)
