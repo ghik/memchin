@@ -34,9 +34,13 @@ describe('drawGroups', () => {
     expect(drawGroups(5, ['己', '真', '手'], groupOf)).toEqual(['己', '已', '真', '直', '具']);
   });
 
-  it('stops before a group it cannot fit, rather than asking half of one', () => {
-    // Four asked for: the pair fits, the three that follow do not, and the pair after them does
-    expect(drawGroups(4, ['己', '真', '手'], groupOf)).toEqual(['己', '已']);
+  it('passes over a group it cannot fit and takes the next that can', () => {
+    // Four asked for: the first pair fits, the three that follow do not, the last pair does
+    expect(drawGroups(4, ['己', '真', '手'], groupOf)).toEqual(['己', '已', '手', '毛']);
+  });
+
+  it('asks half of no group, so a count can be left unfilled', () => {
+    expect(drawGroups(4, ['己', '真'], groupOf)).toEqual(['己', '已']);
   });
 
   it('takes an oversized first group anyway, a round of half a group teaching nothing', () => {

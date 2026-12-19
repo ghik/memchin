@@ -44,10 +44,12 @@ export function countHanziWithSimilar(): number {
  * Pure, so the drawing can be tested without a database: `groupOf` says what a character is
  * practised against, which is the character itself and the ones it is taken for.
  *
- * A group that would overflow the count is taken anyway when nothing has been taken yet — a
- * round of half a pair teaches nothing — and otherwise the draw stops there, so the last group
- * in a round is a whole one rather than its first half. A character already taken by an earlier
- * group is left out of a later one: it is on the screen once, with the group it came in.
+ * Groups run from two characters to twelve, so a round asked for in tens cannot be filled by
+ * taking them as they come: a group is taken whole or not at all, and one that would overflow
+ * the count is passed over for the next that fits rather than ending the draw — stopping at the
+ * first group too big left a round of ten asking four. The first group is taken whatever its
+ * size, since a round of half a group teaches nothing. A character an earlier group has already
+ * taken is left out of a later one: it is on the screen once, with the group it came in.
  */
 export function drawGroups(
   count: number,
@@ -66,7 +68,7 @@ export function drawGroups(
       continue;
     }
     if (drawn.length > 0 && drawn.length + members.length > count) {
-      break;
+      continue;
     }
     for (const member of members) {
       drawn.push(member);
