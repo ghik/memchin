@@ -35,6 +35,19 @@ import type { PracticeQuestion, SimilarEntry } from '../services.js';
 import { addHanziSynonym, addSimilarCharacter, recognizeInk } from '../services.js';
 
 /**
+ * The answer that is on the screen for the question being looked at, or null while it is still
+ * being asked. Saved with the session, so that a reload — which in development is every edit —
+ * puts the answer back instead of asking the question again: the attempt has been recorded, and
+ * a question that comes up blank invites a second answer to something already answered.
+ */
+export let answerShown: { type: 'correct' | 'incorrect' | 'skip' | 'new'; label?: string } | null =
+  null;
+
+export function setAnswerShown(shown: typeof answerShown): void {
+  answerShown = shown;
+}
+
+/**
  * The answer stands where the question stood, rather than below it: one screen either way, and
  * nothing to scroll past to see what you got wrong. Only a revealed answer takes the question's
  * place — a note about an answer still being given leaves it up.
@@ -43,6 +56,8 @@ export function setAnswerRevealed(revealed: boolean): void {
   promptDiv.classList.toggle('hidden', revealed);
   practiceActions.classList.toggle('hidden', !revealed);
   if (!revealed) {
+    // The question is open again — Try again, a synonym accepted, or simply the next question
+    answerShown = null;
     showAnswerDetails('');
   }
 }
@@ -353,6 +368,7 @@ export function showFinalFeedback(
       nextBlockedTimer = null;
     }, 1000);
   }
+  answerShown = { type, ...(label ? { label } : {}) };
   saveSession();
 }
 

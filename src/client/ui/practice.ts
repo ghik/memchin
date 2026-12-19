@@ -29,12 +29,14 @@ import {
 } from './dom.js';
 import {
   answerIsWritten,
+  answerShown,
   complainAboutAnswer,
   nextBlocked,
   offerMixUp,
   readDrawing,
   revealAnswer,
   setAnswerRevealed,
+  setAnswerShown,
   setFeedbackActions,
   showAnswerDetails,
   showFinalFeedback,
@@ -157,6 +159,7 @@ export function saveSession() {
       practiceAttempts,
       roundStartedAt,
       redrawCurrent,
+      answerShown,
     })
   );
   updateNavProgress();
@@ -184,7 +187,13 @@ export function restoreSession(): boolean {
     roundStartedAt = data.roundStartedAt ?? 0;
     redrawCurrent = data.redrawCurrent ?? false;
     showScreen(practiceScreen);
+    // showQuestion draws the question as unanswered and clears the mark of any answer, so what
+    // was on the screen is read before it runs and put back after
+    const shown = data.answerShown ?? null;
     showQuestion();
+    if (shown && questions[currentIndex]) {
+      restoreAnswerShown(questions[currentIndex], shown);
+    }
     return true;
   } catch {
     clearSession();
@@ -364,15 +373,7 @@ export function showQuestion() {
   if (question.bucket === null && !newWords.has(word.hanzi)) {
     // New word — show answer immediately for learning, will be quizzed next round
     newWords.add(word.hanzi);
-    answerInput.disabled = true;
-    feedbackDiv.classList.remove('hidden', 'correct', 'incorrect', 'synonym');
-    feedbackDiv.classList.add('correct');
-    revealAnswer(question);
-    setFeedbackActions('');
-    setAnswerRevealed(true);
-    playAudio(question.word.hanzi);
-    submitBtn.classList.add('hidden');
-    skipBtn.classList.add('hidden');
+    showForLearning(question);
     // Don't set results — will be retried in next round
     incorrectThisRound.push(question);
   } else {
@@ -388,6 +389,48 @@ export function showQuestion() {
     } else if (isInkMode()) {
       startInk();
     }
+  }
+}
+
+/**
+ * A word met for the first time, shown rather than asked. Also what a reload puts back, which is
+ * why it does none of the bookkeeping around it: that was done when the word first came up.
+ */
+function showForLearning(question: PracticeQuestion): void {
+  // On the restore path the question has already been drawn as one to answer, pad and all
+  stopWriting();
+  stopInk();
+  answerInput.disabled = true;
+  feedbackDiv.classList.remove('hidden', 'correct', 'incorrect', 'synonym');
+  feedbackDiv.classList.add('correct');
+  revealAnswer(question);
+  setFeedbackActions('');
+  setAnswerRevealed(true);
+  playAudio(question.word.hanzi);
+  submitBtn.classList.add('hidden');
+  skipBtn.classList.add('hidden');
+  setAnswerShown({ type: 'new' });
+}
+
+/**
+ * Puts back the answer a reload interrupted, for a question answered but not yet moved on from.
+ *
+ * The verdict and its wording are replayed through the same reveal that first drew them, and the
+ * offers that go with them are made again — Failed for writing that was passed, and the mix-up
+ * for a reading that went wrong, though not the characters it suggested, which were worked out
+ * from an answer the reload took with it. The drawing itself is gone for the same reason.
+ */
+function restoreAnswerShown(question: PracticeQuestion, shown: NonNullable<typeof answerShown>) {
+  if (shown.type === 'new') {
+    showForLearning(question);
+    return;
+  }
+  showFinalFeedback(question, shown.type, shown.label);
+  if (shown.type === 'correct' && answerIsWritten()) {
+    offerFail(question);
+  }
+  if (shown.type === 'incorrect') {
+    offerMixUp(question, []);
   }
 }
 
