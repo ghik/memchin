@@ -444,11 +444,7 @@ export function addSimilarEntry(entry: SimilarEntry) {
     showAddWordStatus('A character cannot be mixed up with itself', 'error');
     return;
   }
-  if (similarValues.some((similar) => similar.hanzi === entry.hanzi)) {
-    // Said rather than passed over: a character that is on the list is what a search for it
-    // should find, and silently dropping it reads as the search not knowing the character
-    showAddWordStatus(`${entry.hanzi} is already on the list`, 'success');
-  } else {
+  if (!similarValues.some((similar) => similar.hanzi === entry.hanzi)) {
     similarValues.push(entry);
     renderSimilarList();
   }
@@ -460,10 +456,8 @@ export const similarSearch = new SynonymSearch(addSimilarInput, similarSuggestio
     addSimilarEntry(entry);
     addSimilarInput.focus();
   },
-  // Only the character itself is kept out of its own search. The ones already on the list stay
-  // in the suggestions, since a search that hides them cannot be told from one that is missing
-  // entries — and the list is on the screen above the box to compare against.
-  excluded: () => [addHanziInput.value.trim()],
+  // What is on the list is not worth offering again, as the synonym box has it
+  excluded: () => [addHanziInput.value.trim(), ...similarValues.map((similar) => similar.hanzi)],
   onNoMatch: (query) => showAddWordStatus(`No learned word matches "${query}"`, 'error'),
 });
 

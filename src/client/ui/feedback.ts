@@ -291,8 +291,7 @@ export function offerMixUp(question: PracticeQuestion, suggestions: SimilarEntry
         setFeedbackActions('');
         void record(entry.hanzi);
       },
-      // Characters already paired with this one stay in the suggestions; picking one says so
-      excluded: () => [question.word.hanzi],
+      excluded: () => [question.word.hanzi, ...question.similar.map((similar) => similar.hanzi)],
       onNoMatch: (query) => {
         hint.textContent = `No learned word matches "${query}"`;
         hint.classList.remove('hidden');
