@@ -27,6 +27,14 @@
 }
 
 
+/* A word about the row it sits in, where the row's own buttons do not say it */
+.mode-card-note {
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+  align-self: center;
+}
+
 .mode-card-scope {
   font-weight: normal;
   color: var(--text-3);

@@ -11,6 +11,7 @@ import type {
   PracticeQuestion,
   RecognizeInkRequest,
   RecognizeInkResponse,
+  SimilarEntry,
   StartRequest,
   StartResponse,
   Word,
@@ -18,6 +19,7 @@ import type {
 import { PRACTICE_MODES } from '../../shared/types.js';
 import {
   addHanziSynonym,
+  getSimilarHanzi,
   getDueCount,
   getDueForecast,
   getHanziSynonymHanzis,
@@ -41,6 +43,11 @@ import {
 import { getLearnedElsewhere, setQueuedAt, setCharQueuedAt, upsertProgress } from '../db.js';
 import { calculateNextEligible, updateProgress } from '../services/srs.js';
 import { pickWords } from '../services/pick-words.js';
+import {
+  charactersReadAs,
+  countHanziWithSimilar,
+  getSimilarGroups,
+} from '../services/similar-practice.js';
 import { toStamp } from '../../shared/time.js';
 import {
   hanziMatches,
@@ -71,6 +78,14 @@ function readsAs(normalizedAnswer: string, candidate: Word): boolean {
   );
 }
 
+/** What a question says about the characters it is mixed up with, for telling them apart */
+function similarEntries(hanzi: string): SimilarEntry[] {
+  return getSimilarHanzi(hanzi).map((similar) => {
+    const word = getWordByHanzi(similar);
+    return { hanzi: similar, pinyin: word?.pinyin ?? '', english: word?.english ?? [] };
+  });
+}
+
 function enrichWord(word: Word): Word {
   return {
     ...word,
@@ -83,6 +98,9 @@ function createQuestion(word: Word, mode: PracticeMode, characterMode: boolean):
   const bucket = progress?.bucket ?? null;
   const wordWithBreakdown = enrichWord(word);
   const containingWords = characterMode ? getLearnedWordsContaining(word.hanzi) : [];
+  // Carried by every question, whatever the mode asks: it is a fact about the character, and
+  // the answer screen is where the telling-apart has to happen
+  const similar = similarEntries(word.hanzi);
 
   switch (mode) {
     case 'hanzi2pinyin':
@@ -92,6 +110,7 @@ function createQuestion(word: Word, mode: PracticeMode, characterMode: boolean):
         acceptedAnswers: [toNumberedPinyin(word.pinyin)],
         bucket,
         containingWords,
+        similar,
       };
     case 'english2hanzi':
       return {
@@ -100,6 +119,7 @@ function createQuestion(word: Word, mode: PracticeMode, characterMode: boolean):
         acceptedAnswers: [word.hanzi],
         bucket,
         containingWords,
+        similar,
       };
     case 'english2pinyin':
       return {
@@ -108,6 +128,7 @@ function createQuestion(word: Word, mode: PracticeMode, characterMode: boolean):
         acceptedAnswers: [toNumberedPinyin(word.pinyin)],
         bucket,
         containingWords,
+        similar,
       };
     // The reading as well as the meaning, for the two that ask for the characters themselves:
     // what is being tested is how the word is written, not which word is meant
@@ -119,6 +140,7 @@ function createQuestion(word: Word, mode: PracticeMode, characterMode: boolean):
         acceptedAnswers: [word.hanzi],
         bucket,
         containingWords,
+        similar,
       };
   }
 }
@@ -167,6 +189,10 @@ router.post('/start', (req, res) => {
           fromBuckets
         );
         break;
+      // Whole mix-up groups, in their order, since the contrast is the whole point of the round
+      case 'similar':
+        words = getSimilarGroups(count);
+        break;
       case 'random':
         words = getWordsForReview(
           mode,
@@ -188,6 +214,11 @@ router.post('/start', (req, res) => {
   const questions = words.map((word) => createQuestion(word, mode, characterMode));
   const response: StartResponse = { questions };
   res.json(response);
+});
+
+/** What the start screen needs to offer a mix-up round: how many characters are on the list */
+router.get('/similar-count', (_req, res) => {
+  res.json({ count: countHanziWithSimilar() });
 });
 
 router.post('/answer', (req, res) => {
@@ -257,6 +288,11 @@ router.post('/answer', (req, res) => {
     }
   }
 
+  // Only where a reading was asked for and got the reading of something else: that is the shape
+  // of a mix-up. A wrong answer in the other modes says nothing about which character was seen.
+  const mistakenFor =
+    !correct && !synonym && mode === 'hanzi2pinyin' ? charactersReadAs(answer, word.hanzi) : [];
+
   const response: AnswerResponse = {
     correct,
     correctAnswers:
@@ -266,6 +302,7 @@ router.post('/answer', (req, res) => {
           ? [toNumberedPinyin(word.pinyin)]
           : word.english,
     synonym,
+    ...(mistakenFor.length > 0 ? { mistakenFor } : {}),
   };
   res.json(response);
 });

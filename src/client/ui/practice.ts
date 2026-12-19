@@ -31,6 +31,7 @@ import {
   answerIsWritten,
   complainAboutAnswer,
   nextBlocked,
+  offerMixUp,
   readDrawing,
   revealAnswer,
   setAnswerRevealed,
@@ -215,7 +216,9 @@ export async function handleStart(
       // A named list of words is a list, whatever bucket its words are in
       hanziList ? undefined : bucketsFor(key, stats?.buckets.length ?? 0)
     );
-    questions = shuffle(response.questions);
+    // A mix-up round comes back grouped — a character next to the ones it is taken for — and
+    // that adjacency is the exercise, so it is the one round that is not shuffled
+    questions = wordSelection === 'similar' ? [...response.questions] : shuffle(response.questions);
     allQuestions = [...questions];
     currentIndex = 0;
     results.clear();
@@ -431,6 +434,18 @@ export function formatAnswerParts(question: PracticeQuestion): { head: string; r
     result += formatBreakdown(word.breakdown);
   }
 
+  // What this one gets taken for, said where it can do something about it: the answer is on the
+  // screen and the look-alike is read beside it, which is the whole of the exercise
+  if (question.similar.length > 0) {
+    const items = question.similar
+      .map(
+        (similar) =>
+          `<span class="containing-word">${clickableHanzi(similar.hanzi, 'containing-hanzi')} <span class="containing-pinyin">(${similar.pinyin})</span> <span class="containing-english">${similar.english[0] ?? ''}</span></span>`
+      )
+      .join('');
+    result += `<div class="containing-words similar-words"><span class="containing-label">Mixed up with:</span>${items}</div>`;
+  }
+
   // Show containing words (character mode)
   if (question.containingWords.length > 0) {
     const items = question.containingWords
@@ -512,6 +527,9 @@ export async function handleSubmit() {
     // What the drawing was read as, so a misreading can be told from a wrong answer
     const misread = isInkMode() && !response.correct ? `✗ Read as ${answer}` : undefined;
     showFinalFeedback(question, response.correct ? 'correct' : 'incorrect', misread);
+    if (!response.correct) {
+      offerMixUp(question, response.mistakenFor ?? []);
+    }
     // A reading the recogniser passed is the learner's to disown; one it failed needs no help
     if (isInkMode() && response.correct) {
       offerFail(question);

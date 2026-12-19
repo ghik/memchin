@@ -139,6 +139,13 @@ body.dark .answer-section input.invalid:focus {
   transition: background 0.2s;
 }
 
+/* Said beside the buttons once a mix-up has been recorded, in place of one more of them */
+.mixup-noted {
+  align-self: center;
+  font-size: 14px;
+  color: var(--text-3);
+}
+
 .synonym-btn:hover {
   background: var(--btn-due-bg-hover);
 }

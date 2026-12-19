@@ -65,6 +65,12 @@
   font-size: 0.85em;
 }
 
+/* The same panel as the words a character appears in, told apart by the warmer ground: what
+   this block says is "watch out", not "see also" */
+.similar-words {
+  background: var(--ai-bg, var(--surface-2));
+}
+
 .containing-label {
   display: block;
   font-weight: 600;

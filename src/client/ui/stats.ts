@@ -50,10 +50,22 @@ import {
 import { withButtonBusy } from './util.js';
 import type { Stats } from '../../shared/types.js';
 import type { PracticeMode } from '../services.js';
-import { getCategories, getStats, getWordCount, pauseReviews } from '../services.js';
+import {
+  getCategories,
+  getSimilarCount,
+  getStats,
+  getWordCount,
+  pauseReviews,
+} from '../services.js';
 
 // State
 export let latestStats: Stats[] = [];
+
+/**
+ * How many characters are on the mix-up list. Read when the cards are drawn rather than with
+ * the stats: it belongs to no mode's schedule, and it only moves when a pair is recorded.
+ */
+let similarCount = 0;
 
 // Load stats on start
 /**
@@ -168,6 +180,11 @@ export function updateStatsInPlace(stats: Stats[]): void {
 }
 
 export async function renderStats(stats: Stats[]) {
+  try {
+    similarCount = (await getSimilarCount()).count;
+  } catch {
+    // The cards are worth drawing without it; the row just says what it last knew
+  }
   stats = [...stats].sort((a, b) => {
     const mi = ALL_MODES.indexOf(a.mode) - ALL_MODES.indexOf(b.mode);
     if (mi !== 0) return mi;
@@ -211,6 +228,18 @@ export async function renderStats(stats: Stats[]) {
       };
       const reviewRow = actionRow('review', 'mode-review-btn', 'Review', reviewCount);
       const randomRow = actionRow('random', 'mode-random-btn', 'Random', randomCount);
+      // Mix-ups are a list of characters taken for each other, so the row belongs to the one
+      // card that asks for a character's reading: the reading is what comes out wrong
+      const similarRow =
+        s.mode === 'hanzi2pinyin' && cm
+          ? actionRow(
+              'similar',
+              'mode-similar-btn',
+              'Mix-ups',
+              getModeWordCount(s.mode, cm, 'similar'),
+              `<span class="mode-card-note">${similarCount} on the list</span>`
+            )
+          : '';
       const label = `${MODE_LABELS[s.mode] ?? s.mode} <span class="mode-card-scope">(${cm ? 'characters' : 'words'})</span>`;
       const collapsed = getCardCollapsed(cardKey);
       return `
@@ -227,6 +256,7 @@ export async function renderStats(stats: Stats[]) {
             ${reviewRow}
             ${randomRow}
           </div>
+          ${similarRow}
           <div class="mode-card-actions">
             ${browseBtn}${previewBtn}${dueBtn}${forecastBtn}${pauseCombo}
           </div>
@@ -263,6 +293,16 @@ export async function renderStats(stats: Stats[]) {
       const cm = cardCharMode(btn);
       selectMode(mode, cm);
       handleStart(undefined, 'review');
+    });
+  });
+
+  // Mix-up buttons — whole groups of characters that get taken for each other
+  statsDiv.querySelectorAll('.mode-similar-btn.action-btn-label').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = (btn as HTMLElement).dataset.mode as PracticeMode;
+      const cm = cardCharMode(btn);
+      selectMode(mode, cm);
+      handleStart(undefined, 'similar');
     });
   });
 

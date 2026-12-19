@@ -31,8 +31,8 @@ import {
   stopInk,
   stopWriting,
 } from './writing.js';
-import type { PracticeQuestion } from '../services.js';
-import { addHanziSynonym, recognizeInk } from '../services.js';
+import type { PracticeQuestion, SimilarEntry } from '../services.js';
+import { addHanziSynonym, addSimilarCharacter, recognizeInk } from '../services.js';
 
 /**
  * The answer stands where the question stood, rather than below it: one screen either way, and
@@ -91,6 +91,12 @@ export function revealAnswer(question: PracticeQuestion, label = ''): void {
 export function setFeedbackActions(html: string): void {
   feedbackActions.innerHTML = html;
   feedbackActions.classList.toggle('hidden', html === '');
+}
+
+/** Another offer beside whatever the feedback is already offering, rather than instead of it */
+export function appendFeedbackAction(html: string): void {
+  feedbackActions.insertAdjacentHTML('beforeend', html);
+  feedbackActions.classList.remove('hidden');
 }
 
 export let nextBlocked = false;
@@ -219,6 +225,85 @@ export function showIncorrectFeedback(question: PracticeQuestion, prefix?: strin
       });
     });
   }
+}
+
+/**
+ * Offers to record what the character was taken for, on a wrong answer.
+ *
+ * A reading typed for a look-alike is the confusion itself, caught in the act, and the deck can
+ * only drill a mix-up it has been told about — so the characters that reading does belong to are
+ * put forward as buttons, one tap each, with a search behind them for a confusion the reading
+ * does not give away (a character read right and written wrong, or simply recognised wrongly).
+ *
+ * It is offered for a reading asked in characters and nothing else: in the other modes a wrong
+ * answer says nothing about which character was seen instead of this one.
+ */
+export function offerMixUp(question: PracticeQuestion, suggestions: SimilarEntry[]): void {
+  if (currentMode !== 'hanzi2pinyin') {
+    return;
+  }
+  const buttons = suggestions
+    .map(
+      (entry, index) =>
+        `<button class="synonym-btn mixup-suggestion" data-mixup="${index}">Mixed up with ${entry.hanzi}?</button>`
+    )
+    .join('');
+  appendFeedbackAction(
+    `${buttons}<button class="synonym-btn" id="mixup-btn">Mixed up with…</button>`
+  );
+
+  const record = async (hanzi: string) => {
+    try {
+      await addSimilarCharacter(question.word.hanzi, hanzi);
+      // The round holds its own copy of the question, so the answer panel can say it at once —
+      // and says it again when the word comes back in the correction round
+      if (!question.similar.some((similar) => similar.hanzi === hanzi)) {
+        question.similar = [...question.similar, { hanzi, pinyin: '', english: [] }];
+      }
+      revealAnswer(question, '✗ Incorrect');
+      appendFeedbackAction(`<span class="mixup-noted">✓ ${hanzi} noted as a mix-up</span>`);
+    } catch (error) {
+      console.error('Failed to record the mix-up:', error);
+      appendFeedbackAction(`<span class="error">Failed to record the mix-up</span>`);
+    }
+  };
+
+  for (const btn of document.querySelectorAll<HTMLElement>('.mixup-suggestion')) {
+    btn.addEventListener('click', () => {
+      void record(suggestions[Number(btn.dataset.mixup)].hanzi);
+    });
+  }
+
+  document.getElementById('mixup-btn')!.addEventListener('click', () => {
+    setFeedbackActions(
+      `<div class="synonym-input-row"><div class="synonym-search-container"><input type="text" id="mixup-hanzi-input" placeholder="Search learned words by hanzi or pinyin" class="synonym-hanzi-input" autocomplete="off"><div id="mixup-hanzi-suggestions" class="category-suggestions synonym-suggestions hidden"></div></div><button id="mixup-confirm-btn" class="primary-btn">Confirm</button><button id="mixup-cancel-btn" class="secondary-btn">Cancel</button></div><div id="mixup-search-hint" class="synonym-search-hint hidden"></div>`
+    );
+    const input = document.getElementById('mixup-hanzi-input') as HTMLInputElement;
+    const dropdown = document.getElementById('mixup-hanzi-suggestions')!;
+    const hint = document.getElementById('mixup-search-hint')!;
+    input.focus();
+
+    const search = new SynonymSearch(input, dropdown, {
+      onSelect: (entry) => {
+        hint.classList.add('hidden');
+        setFeedbackActions('');
+        void record(entry.hanzi);
+      },
+      excluded: () => [question.word.hanzi, ...question.similar.map((similar) => similar.hanzi)],
+      onNoMatch: (query) => {
+        hint.textContent = `No learned word matches "${query}"`;
+        hint.classList.remove('hidden');
+      },
+    });
+
+    document.getElementById('mixup-confirm-btn')!.addEventListener('click', () => {
+      void search.confirm();
+    });
+    document.getElementById('mixup-cancel-btn')!.addEventListener('click', () => {
+      showIncorrectFeedback(question);
+      offerMixUp(question, suggestions);
+    });
+  });
 }
 
 // Show "try again" feedback (synonym or low accuracy)
