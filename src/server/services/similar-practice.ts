@@ -1,17 +1,19 @@
 /**
  * Which characters a round of mix-up practice asks about.
  *
- * The point of the round is the contrast, so it is drawn a group at a time: a character and the
- * characters it is mixed up with, kept together and in order, so the two shapes are read one
- * after the other rather than a week apart. Only direct pairs count as a group — the relation
- * chains (治 with 洽, 洽 with 浴, 浴 with 俗) and a chain is not a confusion, so the group of a
- * character is its own partners and no further.
+ * The point of the round is the contrast, so it asks whole groups: every character it puts up is
+ * accompanied by everything that character is taken for. Partners of partners come along with
+ * them — 伯 is confused with 旦 and with 怕, so a round holding 伯 holds both — which makes a group
+ * everything joined by the pairs, however long the chain. It is the only way a round can promise
+ * that nothing is asked without what it is confused with, and the chains the sheet produces are
+ * mostly short: of 154 groups, three quarters are a pair or a triple.
  *
  * The schedule has no say here. This is practice aimed at a known weakness, not the next thing
  * due, and the answers still go through the SRS afterwards like any other.
  */
-import { getHanziWithSimilar, getSimilarHanzi, getWordByHanzi, searchLearnedWords } from '../db.js';
+import { getSimilarPairs, getWordByHanzi } from '../db.js';
 import type { SimilarEntry, Word } from '../../shared/types.js';
+import { searchLearnedWords, getSimilarHanzi } from '../db.js';
 
 /** How many characters to put forward as the one that was probably seen instead */
 const MAX_SUGGESTIONS = 4;
@@ -33,47 +35,61 @@ export function charactersReadAs(reading: string, asked: string): SimilarEntry[]
     .map((word) => ({ hanzi: word.hanzi, pinyin: word.pinyin, english: word.english }));
 }
 
-/** How many characters are on the mix-up list at all, for the button that practises them */
-export function countHanziWithSimilar(): number {
-  return getHanziWithSimilar().length;
+/**
+ * The groups the pairs make: each one everything joined to everything else, directly or through
+ * another character, so no member's partner is left outside it.
+ *
+ * Members come out in the order they were reached from the first of them, which keeps the
+ * characters that are actually paired with each other next to each other — a group found by
+ * following 治 to 洽 to 浴 reads in that order rather than alphabetically.
+ */
+export function similarGroups(pairs: [string, string][]): string[][] {
+  const partners = new Map<string, string[]>();
+  for (const [a, b] of pairs) {
+    partners.set(a, [...(partners.get(a) ?? []), b]);
+    partners.set(b, [...(partners.get(b) ?? []), a]);
+  }
+
+  const groups: string[][] = [];
+  const grouped = new Set<string>();
+  for (const start of partners.keys()) {
+    if (grouped.has(start)) {
+      continue;
+    }
+    const group: string[] = [];
+    const queue = [start];
+    grouped.add(start);
+    while (queue.length > 0) {
+      const member = queue.shift()!;
+      group.push(member);
+      for (const partner of partners.get(member) ?? []) {
+        if (!grouped.has(partner)) {
+          grouped.add(partner);
+          queue.push(partner);
+        }
+      }
+    }
+    groups.push(group);
+  }
+  return groups;
 }
 
 /**
- * Up to `count` characters, taken in whole groups from `order` and in that order.
+ * Up to `count` characters, taken from `groups` in the order given, a whole group at a time.
  *
- * Pure, so the drawing can be tested without a database: `groupOf` says what a character is
- * practised against, which is the character itself and the ones it is taken for.
- *
- * Groups run from two characters to twelve, so a round asked for in tens cannot be filled by
- * taking them as they come: a group is taken whole or not at all, and one that would overflow
- * the count is passed over for the next that fits rather than ending the draw — stopping at the
- * first group too big left a round of ten asking four. The first group is taken whatever its
- * size, since a round of half a group teaches nothing. A character an earlier group has already
- * taken is left out of a later one: it is on the screen once, with the group it came in.
+ * Groups run from a pair to twenty-one characters, so they cannot simply be taken as they come:
+ * one that would overflow the count is passed over for the next that fits, rather than ending
+ * the draw. The first group is taken whatever its size, since half a group teaches nothing — a
+ * round asked for in tens may therefore come back with twenty-one, which is the group that was
+ * drawn and not a round gone wrong.
  */
-export function drawGroups(
-  count: number,
-  order: string[],
-  groupOf: (hanzi: string) => string[]
-): string[] {
+export function drawGroups(count: number, groups: string[][]): string[] {
   const drawn: string[] = [];
-  const taken = new Set<string>();
-  for (const start of order) {
-    if (taken.has(start)) {
+  for (const group of groups) {
+    if (drawn.length > 0 && drawn.length + group.length > count) {
       continue;
     }
-    const members = groupOf(start).filter((member) => !taken.has(member));
-    // A group is only a group while it still has the character it was drawn for and a partner
-    if (members.length < 2) {
-      continue;
-    }
-    if (drawn.length > 0 && drawn.length + members.length > count) {
-      continue;
-    }
-    for (const member of members) {
-      drawn.push(member);
-      taken.add(member);
-    }
+    drawn.push(...group);
     if (drawn.length >= count) {
       break;
     }
@@ -81,21 +97,19 @@ export function drawGroups(
   return drawn;
 }
 
-/** A character and its partners, as far as the deck has them as words */
-function group(hanzi: string): string[] {
-  return [hanzi, ...getSimilarHanzi(hanzi)].filter(
-    (member) => getWordByHanzi(member) !== undefined
-  );
+/** How many characters are on the mix-up list at all, for the button that practises them */
+export function countHanziWithSimilar(): number {
+  return new Set(getSimilarPairs().flat()).size;
 }
 
 /** A round's worth of mix-up groups, drawn from the whole list in no particular order */
 export function getSimilarGroups(count: number): Word[] {
-  const order = getHanziWithSimilar();
-  for (let i = order.length - 1; i > 0; i--) {
+  const groups = similarGroups(getSimilarPairs());
+  for (let i = groups.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
+    [groups[i], groups[j]] = [groups[j], groups[i]];
   }
-  return drawGroups(count, order, group)
+  return drawGroups(count, groups)
     .map((hanzi) => getWordByHanzi(hanzi))
     .filter((word): word is Word => word !== undefined);
 }

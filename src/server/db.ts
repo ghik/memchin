@@ -1591,6 +1591,15 @@ export function setSimilarHanzi(hanzi: string, similar: string[]): void {
   saveDb();
 }
 
+/** Every recorded pair, for working out what belongs in a group with what */
+export function getSimilarPairs(): [string, string][] {
+  return queryRows(
+    `SELECT hanzi1, hanzi2 FROM similar_hanzi`,
+    [],
+    (row) => [row.hanzi1 as string, row.hanzi2 as string] as [string, string]
+  );
+}
+
 /** Every character that is mixed up with at least one other */
 export function getHanziWithSimilar(): string[] {
   return queryRows(
