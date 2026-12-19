@@ -29,10 +29,10 @@
 
 /* A word about the row it sits in, where the row's own buttons do not say it */
 .mode-card-note {
+  margin-left: 4px;
   font-size: 12px;
   color: var(--text-3);
   white-space: nowrap;
-  align-self: center;
 }
 
 .mode-card-scope {
@@ -128,7 +128,8 @@
   margin-top: 6px;
 }
 .action-row-review,
-.action-row-random {
+.action-row-random,
+.action-row-similar {
   gap: 4px;
 }
 .mode-card-actions-pair {
@@ -170,6 +171,30 @@
 
 .mode-random-btn .action-btn-label:hover {
   background: var(--btn-random-bg-hover);
+}
+
+/*
+ * Mix-ups start a round like Review and Random do, so the row is dressed like theirs rather than
+ * like the quieter buttons beneath. Its own colour, since what it draws on is its own list.
+ */
+.mode-similar-btn {
+  background: var(--btn-similar-bg);
+  color: var(--btn-similar-color);
+  border-color: var(--btn-similar-border);
+}
+
+.mode-similar-btn .action-btn-label:hover {
+  background: var(--btn-similar-bg-hover);
+}
+
+.action-row-similar .count-preset {
+  background: var(--btn-similar-bg);
+  color: var(--btn-similar-color);
+  border-color: var(--btn-similar-border);
+}
+
+.action-row-similar .count-preset:hover {
+  background: var(--btn-similar-bg-hover);
 }
 
 /*

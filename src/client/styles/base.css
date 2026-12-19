@@ -40,6 +40,10 @@
   --btn-due-bg-hover: #ffe69c;
   --btn-due-color: #856404;
   --btn-due-border: #ffc107;
+  --btn-similar-bg: #fdecef;
+  --btn-similar-bg-hover: #f8d9df;
+  --btn-similar-color: #a3374c;
+  --btn-similar-border: #e8b4bf;
   --btn-preview-bg: #e8f4fd;
   --btn-preview-bg-hover: #cce5ff;
   --btn-preview-color: #1a73e8;
@@ -97,6 +101,10 @@ body.dark {
   --btn-due-bg-hover: #4d3300;
   --btn-due-color: #f0c040;
   --btn-due-border: #7a5800;
+  --btn-similar-bg: #3d1f26;
+  --btn-similar-bg-hover: #4d2831;
+  --btn-similar-color: #e8909f;
+  --btn-similar-border: #7a3a48;
   --btn-preview-bg: #1a2d4a;
   --btn-preview-bg-hover: #1f3a5f;
   --btn-preview-color: #7ab3e8;
