@@ -85,6 +85,21 @@ export async function initDb(): Promise<void> {
     );
   `);
 
+  // Migration: create similar_hanzi table
+  //
+  // Characters the learner mixes up with each other, as unordered pairs the way synonyms are.
+  // Pairs rather than rows or groups: a sheet of rows is how they were collected, but a row of
+  // seven is only the statement that each of the seven can be taken for the others, and the
+  // rows overlap — 治 is in a row with 洽 and 洽 in another with 浴. The pair is the fact; what
+  // a character is practised against is the characters paired with it, never a chain of them.
+  db.run(`
+    CREATE TABLE IF NOT EXISTS similar_hanzi (
+      hanzi1 TEXT NOT NULL,
+      hanzi2 TEXT NOT NULL,
+      UNIQUE(hanzi1, hanzi2)
+    );
+  `);
+
   // Migration: create sentence_attempts table
   //
   // No foreign key on hanzi: this is a record of what happened, and it should outlive a word
@@ -1529,6 +1544,61 @@ export function getHanziSynonymHanzis(hanzi: string): string[] {
      SELECT hanzi1 AS synonym FROM hanzi_synonyms WHERE hanzi2 = ?`,
     [hanzi, hanzi],
     (row) => row.synonym as string
+  );
+}
+
+// Similar-character operations (pairs stored normalized: hanzi1 < hanzi2, as synonyms are)
+
+/** The characters `hanzi` is mixed up with, in the deck's own order */
+export function getSimilarHanzi(hanzi: string): string[] {
+  return queryRows(
+    `SELECT hanzi2 AS similar FROM similar_hanzi WHERE hanzi1 = ?
+     UNION
+     SELECT hanzi1 AS similar FROM similar_hanzi WHERE hanzi2 = ?`,
+    [hanzi, hanzi],
+    (row) => row.similar as string
+  );
+}
+
+/** Records that `a` and `b` are mixed up with each other. Returns false if they already were. */
+export function addSimilarHanzi(a: string, b: string, save = true): boolean {
+  const [hanzi1, hanzi2] = a < b ? [a, b] : [b, a];
+  const existing = queryRows(
+    `SELECT 1 AS found FROM similar_hanzi WHERE hanzi1 = ? AND hanzi2 = ?`,
+    [hanzi1, hanzi2],
+    (row) => row.found as number
+  );
+  db.run(`INSERT OR IGNORE INTO similar_hanzi (hanzi1, hanzi2) VALUES (?, ?)`, [hanzi1, hanzi2]);
+  if (save) {
+    saveDb();
+  }
+  return existing.length === 0;
+}
+
+/** Replaces the full set of characters `hanzi` is mixed up with. */
+export function setSimilarHanzi(hanzi: string, similar: string[]): void {
+  const wanted = new Set(similar);
+  for (const existing of getSimilarHanzi(hanzi)) {
+    if (wanted.has(existing)) {
+      continue;
+    }
+    const [hanzi1, hanzi2] = hanzi < existing ? [hanzi, existing] : [existing, hanzi];
+    db.run(`DELETE FROM similar_hanzi WHERE hanzi1 = ? AND hanzi2 = ?`, [hanzi1, hanzi2]);
+  }
+  for (const similarHanzi of wanted) {
+    addSimilarHanzi(hanzi, similarHanzi, false);
+  }
+  saveDb();
+}
+
+/** Every character that is mixed up with at least one other */
+export function getHanziWithSimilar(): string[] {
+  return queryRows(
+    `SELECT hanzi1 AS hanzi FROM similar_hanzi
+     UNION
+     SELECT hanzi2 AS hanzi FROM similar_hanzi`,
+    [],
+    (row) => row.hanzi as string
   );
 }
 

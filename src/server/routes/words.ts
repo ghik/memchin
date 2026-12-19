@@ -20,6 +20,9 @@ import {
   clearCharQueuedAt,
   getHanziSynonymHanzis,
   setHanziSynonyms,
+  getSimilarHanzi,
+  setSimilarHanzi,
+  addSimilarHanzi,
 } from '../db.js';
 import { lookupFiltered } from '../services/cedict.js';
 import { normalizePinyinInput, splitPinyin, splitPinyinQuery } from '../../shared/pinyin.js';
@@ -28,7 +31,7 @@ import { inferWord } from '../services/infer-word.js';
 import { decomposeWord } from '../services/ids.js';
 import { loadWordFrequencyData } from '../services/hanzi-freq.js';
 import { describeCharacter } from '../services/character-entry.js';
-import type { Example, SynonymEntry } from '../../shared/types.js';
+import type { Example, SimilarEntry, SynonymEntry } from '../../shared/types.js';
 
 function synonymEntries(hanzi: string): SynonymEntry[] {
   const entries: SynonymEntry[] = [];
@@ -36,6 +39,19 @@ function synonymEntries(hanzi: string): SynonymEntry[] {
     const word = getWordByHanzi(synonym);
     entries.push({
       hanzi: synonym,
+      pinyin: word?.pinyin ?? '',
+      english: word?.english ?? [],
+    });
+  }
+  return entries;
+}
+
+function similarEntries(hanzi: string): SimilarEntry[] {
+  const entries: SimilarEntry[] = [];
+  for (const similar of getSimilarHanzi(hanzi)) {
+    const word = getWordByHanzi(similar);
+    entries.push({
+      hanzi: similar,
       pinyin: word?.pinyin ?? '',
       english: word?.english ?? [],
     });
@@ -164,7 +180,8 @@ router.get('/lookup/:hanzi', (req, res) => {
   const wordRank = freq.get(hanzi) ?? null;
   const charRank = [...hanzi].length === 1 ? wordRank : null;
   const synonyms = existing ? synonymEntries(hanzi) : [];
-  res.json({ entries, existing, maxBucket, breakdown, wordRank, charRank, synonyms });
+  const similar = existing ? similarEntries(hanzi) : [];
+  res.json({ entries, existing, maxBucket, breakdown, wordRank, charRank, synonyms, similar });
 });
 
 router.post('/', async (req, res) => {
@@ -311,6 +328,7 @@ router.put('/:hanzi', (req, res) => {
       aiEnglish,
       aiNotes,
       examples,
+      similar,
     } = req.body;
 
     if (!pinyin || !english || !Array.isArray(english) || english.length === 0) {
@@ -339,6 +357,21 @@ router.put('/:hanzi', (req, res) => {
       }
     }
 
+    // Checked the way synonyms are: both sides of a pair have to be entries the deck knows
+    if (similar !== undefined) {
+      if (!Array.isArray(similar)) {
+        return res.status(400).json({ error: 'similar must be an array' });
+      }
+      for (const character of similar) {
+        if (character === hanzi) {
+          return res.status(400).json({ error: 'A character cannot be similar to itself' });
+        }
+        if (!getWordByHanzi(character)) {
+          return res.status(404).json({ error: `Similar character "${character}" not found` });
+        }
+      }
+    }
+
     const normalizedPinyin = normalizePinyinInput(pinyin);
 
     updateWord(hanzi, {
@@ -353,6 +386,9 @@ router.put('/:hanzi', (req, res) => {
     });
     if (synonyms !== undefined) {
       setHanziSynonyms(hanzi, synonyms);
+    }
+    if (similar !== undefined) {
+      setSimilarHanzi(hanzi, similar);
     }
     if (queueAsNew) {
       setQueuedAt(hanzi);
@@ -444,6 +480,26 @@ router.post('/:hanzi/regenerate-audio', async (req, res) => {
     console.error('Failed to regenerate audio:', error);
     res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to regenerate audio' });
   }
+});
+
+/**
+ * Records that two characters get mixed up, without touching the rest of either one's list:
+ * what a round can offer when an answer has just shown the confusion happening.
+ */
+router.post('/:hanzi/similar', (req, res) => {
+  const hanzi = decodeURIComponent(req.params.hanzi);
+  const other = ((req.body.hanzi as string) ?? '').trim();
+  if (!getWordByHanzi(hanzi)) {
+    return res.status(404).json({ error: `Word "${hanzi}" not found` });
+  }
+  if (!other || other === hanzi) {
+    return res.status(400).json({ error: 'A character cannot be similar to itself' });
+  }
+  if (!getWordByHanzi(other)) {
+    return res.status(404).json({ error: `Similar character "${other}" not found` });
+  }
+  const added = addSimilarHanzi(hanzi, other);
+  res.json({ added, similar: similarEntries(hanzi) });
 });
 
 router.post('/:hanzi/clear-queued', (req, res) => {

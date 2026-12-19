@@ -16,6 +16,7 @@ import type {
   Progress,
   RecognizeInkResponse,
   SearchResult,
+  SimilarEntry,
   SentenceAttemptRequest,
   SentenceGradeResponse,
   SentenceQuestionsResponse,
@@ -43,6 +44,7 @@ export type {
   SentenceGradeResponse,
   SentenceQuestion,
   SentenceVerdict,
+  SimilarEntry,
   SynonymEntry,
   Word,
   WordProgress,
@@ -295,7 +297,8 @@ export function updateWord(
   aiCategories: string[],
   aiEnglish: string[],
   aiNotes: string,
-  examples: Example[]
+  examples: Example[],
+  similar: string[]
 ): Promise<Word> {
   return apiPut(`/words/${encodeURIComponent(hanzi)}`, {
     pinyin,
@@ -308,6 +311,7 @@ export function updateWord(
     aiEnglish,
     aiNotes,
     examples,
+    similar,
   });
 }
 
@@ -419,6 +423,16 @@ export function getSentenceQuestions(
   return apiGet<SentenceQuestionsResponse>(
     `/sentences/questions?count=${count}&review=${onlyReview}`
   );
+}
+
+/** How many characters are on the mix-up list, for the row that practises them */
+export function getSimilarCount(): Promise<{ count: number }> {
+  return apiGet('/practice/similar-count');
+}
+
+/** Records that two characters get mixed up, from wherever the confusion showed itself */
+export function addSimilarCharacter(hanzi: string, other: string): Promise<{ added: boolean }> {
+  return apiPost(`/words/${encodeURIComponent(hanzi)}/similar`, { hanzi: other });
 }
 
 /** A round of sentences written to order, which takes a while: one AI call for the lot */

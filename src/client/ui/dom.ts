@@ -161,6 +161,14 @@ export const synonymSuggestions = document.getElementById('synonym-suggestions')
 
 export const addSynonymInput = document.getElementById('add-synonym') as HTMLInputElement;
 
+export const similarGroup = document.getElementById('similar-group')!;
+
+export const similarList = document.getElementById('similar-list')!;
+
+export const similarSuggestions = document.getElementById('similar-suggestions')!;
+
+export const addSimilarInput = document.getElementById('add-similar') as HTMLInputElement;
+
 export const cedictEntries = document.getElementById('cedict-entries')!;
 
 export const wordInfoDiv = document.getElementById('word-info')!;

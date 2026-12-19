@@ -39,6 +39,10 @@ import {
   synonymList,
   synonymSuggestions,
   synonymsGroup,
+  similarGroup,
+  similarList,
+  similarSuggestions,
+  addSimilarInput,
   wordBreakdown,
   wordInfoDiv,
 } from './dom.js';
@@ -58,7 +62,7 @@ import {
 import { allCategoriesList, loadStats } from './stats.js';
 import { isSingleHanzi, withButtonBusy } from './util.js';
 import { toNumberedPinyin, validatePinyin } from '../../shared/pinyin.js';
-import type { CedictEntry, SynonymEntry, Word } from '../services.js';
+import type { CedictEntry, SimilarEntry, SynonymEntry, Word } from '../services.js';
 import {
   addWord,
   lookupHanzi,
@@ -73,10 +77,12 @@ export function setEditOnlyUiVisible(visible: boolean): void {
   for (const btn of editOnlyBtns) {
     btn.classList.toggle('hidden', !visible);
   }
-  // Synonyms are stored per existing word, so they only apply while editing
+  // Synonyms and mix-ups are stored per existing word, so they only apply while editing
   synonymsGroup.classList.toggle('hidden', !visible);
+  similarGroup.classList.toggle('hidden', !visible);
   if (!visible) {
     setSynonymValues([]);
+    setSimilarValues([]);
     setProgressActionsEnabled(false, false);
   }
 }
@@ -385,6 +391,75 @@ export function addSynonymEntry(entry: SynonymEntry) {
   synonymSearch.clear();
 }
 
+/**
+ * The characters this one gets mixed up with: the same list the synonyms use, for a relation
+ * that works the same way — unordered, between entries the deck already has, and read from
+ * either end. What it means is different enough to keep apart: a synonym is another way of
+ * saying this, a mix-up is another thing this gets taken for.
+ */
+export let similarValues: SimilarEntry[] = [];
+
+export function renderSimilarList() {
+  similarList.innerHTML = '';
+  similarValues.forEach((similar, i) => {
+    const item = document.createElement('div');
+    item.className = 'synonym-item';
+
+    const hanziEl = document.createElement('span');
+    hanziEl.className = 'preview-hanzi';
+    hanziEl.textContent = similar.hanzi;
+
+    const pinyinEl = document.createElement('span');
+    pinyinEl.className = 'preview-pinyin';
+    pinyinEl.textContent = similar.pinyin;
+
+    const englishEl = document.createElement('span');
+    englishEl.className = 'preview-english';
+    englishEl.textContent = similar.english.join('; ');
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'synonym-item-remove';
+    removeBtn.textContent = '×';
+    removeBtn.addEventListener('click', () => removeSimilar(i));
+
+    item.append(hanziEl, pinyinEl, englishEl, removeBtn);
+    similarList.appendChild(item);
+  });
+}
+
+export function setSimilarValues(values: SimilarEntry[]) {
+  similarValues = values;
+  similarSearch.clear();
+  renderSimilarList();
+}
+
+export function removeSimilar(index: number) {
+  similarValues.splice(index, 1);
+  renderSimilarList();
+}
+
+export function addSimilarEntry(entry: SimilarEntry) {
+  if (entry.hanzi === addHanziInput.value.trim()) {
+    showAddWordStatus('A character cannot be mixed up with itself', 'error');
+    return;
+  }
+  if (!similarValues.some((similar) => similar.hanzi === entry.hanzi)) {
+    similarValues.push(entry);
+    renderSimilarList();
+  }
+  similarSearch.clear();
+}
+
+export const similarSearch = new SynonymSearch(addSimilarInput, similarSuggestions, {
+  onSelect: (entry) => {
+    addSimilarEntry(entry);
+    addSimilarInput.focus();
+  },
+  excluded: () => [addHanziInput.value.trim(), ...similarValues.map((similar) => similar.hanzi)],
+  onNoMatch: (query) => showAddWordStatus(`No learned word matches "${query}"`, 'error'),
+});
+
 export const synonymSearch = new SynonymSearch(addSynonymInput, synonymSuggestions, {
   onSelect: (entry) => {
     addSynonymEntry(entry);
@@ -432,7 +507,7 @@ addCategoriesInput.addEventListener('blur', () => {
 
 export async function performHanziLookup(hanzi: string) {
   try {
-    const { entries, existing, maxBucket, breakdown, wordRank, charRank, synonyms } =
+    const { entries, existing, maxBucket, breakdown, wordRank, charRank, synonyms, similar } =
       await lookupHanzi(hanzi);
 
     if (existing) {
@@ -443,6 +518,7 @@ export async function performHanziLookup(hanzi: string) {
       addWordBtn.textContent = 'Save';
       setEditOnlyUiVisible(true);
       setSynonymValues(synonyms);
+      setSimilarValues(similar);
       setProgressActionsEnabled(maxBucket !== null, isSingleHanzi(existing.hanzi));
       addPinyinInput.value = existing.pinyin;
       englishList.setValues(existing.english);
@@ -613,7 +689,8 @@ addWordBtn.addEventListener('click', async () => {
         aiCategoryValues,
         aiEnglishValues,
         aiNotesInput.value.trim(),
-        exampleList.written()
+        exampleList.written(),
+        similarValues.map((similar) => similar.hanzi)
       );
       showAddWordStatus(`Updated "${hanzi}" successfully!`, 'success');
 

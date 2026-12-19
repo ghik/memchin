@@ -107,12 +107,15 @@ export interface PracticeQuestion {
   acceptedAnswers: string[];
   bucket: number | null; // null = new word
   containingWords: ContainingWord[];
+  /** What this one gets mixed up with, shown with the answer so the two can be told apart */
+  similar: SimilarEntry[];
 }
 
 export interface StartRequest {
   count: number;
   mode: PracticeMode;
-  wordSelection: 'review' | 'random';
+  /** `similar` draws whole mix-up groups rather than scheduled words; see getSimilarGroups */
+  wordSelection: 'review' | 'random' | 'similar';
   categories: string[];
   excludedCategories?: string[];
   characterMode: boolean;
@@ -141,6 +144,11 @@ export interface AnswerResponse {
   correct: boolean;
   correctAnswers: string[];
   synonym: boolean; // True if answer is a valid synonym but not the target word
+  /**
+   * Characters the reading that was typed does belong to — what the learner most likely saw
+   * instead. Offered so a mix-up can be recorded where it happened; empty unless it happened.
+   */
+  mistakenFor?: SimilarEntry[];
 }
 
 /**
@@ -227,6 +235,13 @@ export interface SynonymEntry {
   english: string[];
 }
 
+/** A character the learner mixes up with another, with what it says, for telling the two apart */
+export interface SimilarEntry {
+  hanzi: string;
+  pinyin: string;
+  english: string[];
+}
+
 export interface LookupResponse {
   entries: CedictEntry[];
   existing: Word | null;
@@ -235,6 +250,8 @@ export interface LookupResponse {
   wordRank: number | null;
   charRank: number | null;
   synonyms: SynonymEntry[];
+  /** The characters this one is mixed up with, as the edit form lists them */
+  similar: SimilarEntry[];
 }
 
 /**
