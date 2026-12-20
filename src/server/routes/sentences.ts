@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { generateSentences } from '../services/generate-sentences.js';
 import { HSK_LEVELS } from '../services/generated-sentences.js';
 import { gradeSentence } from '../services/grade-sentence.js';
+import { chatAboutSentence } from '../services/sentence-chat.js';
 import {
   anyQuestionFor,
   poolCounts,
@@ -21,6 +22,8 @@ import { normalizeSentence } from '../../shared/sentence-match.js';
 import type {
   GenerateSentencesRequest,
   SentenceAttemptRequest,
+  SentenceChatRequest,
+  SentenceChatResponse,
   SentenceGradeRequest,
   SentenceQuestionsResponse,
 } from '../../shared/types.js';
@@ -142,6 +145,59 @@ router.post('/grade', async (req, res) => {
   } catch (error) {
     console.error(`Grading failed for "${id}":`, error);
     res.status(500).json({ error: 'Grading failed' });
+  }
+});
+
+/** How long a single question may be: a paragraph, not a pasted essay */
+const MAX_CHAT_MESSAGE = 2000;
+
+/**
+ * Answers a question about an exercise. The conversation lives in the client and is sent whole,
+ * so nothing here outlives the request — and a round that moves on simply stops asking.
+ */
+router.post('/chat', async (req, res) => {
+  const { id, answer, verdict, explanation, messages } = (req.body ?? {}) as SentenceChatRequest;
+
+  if (typeof id !== 'string' || id.trim() === '') {
+    return res.status(400).json({ error: 'id is required' });
+  }
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return res.status(400).json({ error: 'messages is required' });
+  }
+  for (const turn of messages) {
+    if (turn.role !== 'user' && turn.role !== 'assistant') {
+      return res.status(400).json({ error: 'each message needs a role of user or assistant' });
+    }
+    if (typeof turn.content !== 'string' || turn.content.trim() === '') {
+      return res.status(400).json({ error: 'each message needs something in it' });
+    }
+    if (turn.content.length > MAX_CHAT_MESSAGE) {
+      return res.status(400).json({ error: 'that message is too long to send' });
+    }
+  }
+
+  const question = anyQuestionFor(id);
+  if (!question) {
+    return res.status(404).json({ error: `No practice sentence "${id}"` });
+  }
+
+  try {
+    const reply = await chatAboutSentence(
+      {
+        english: question.reference.english,
+        reference: question.reference.hanzi,
+        ...(question.hanzi ? { word: question.hanzi } : {}),
+        answer: typeof answer === 'string' ? answer.trim() : '',
+        ...(typeof verdict === 'string' && verdict ? { verdict } : {}),
+        ...(typeof explanation === 'string' && explanation ? { explanation } : {}),
+      },
+      messages
+    );
+    const response: SentenceChatResponse = { reply };
+    res.json(response);
+  } catch (error) {
+    console.error(`Chat failed for "${id}":`, error);
+    res.status(500).json({ error: 'Could not answer that' });
   }
 });
 

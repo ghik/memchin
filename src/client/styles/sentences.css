@@ -34,3 +34,103 @@
   color: var(--text-3);
   margin-right: 6px;
 }
+
+/*
+ * The chat under an answered sentence. It is a panel rather than a dialogue box: the exercise is
+ * still on the screen above it, and what is said here is read against it.
+ */
+.sentence-chat {
+  max-width: 640px;
+  margin: 0 auto 16px;
+  padding: 12px;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.sentence-chat-log {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.sentence-chat-log:not(:empty) {
+  margin-bottom: 10px;
+}
+
+.chat-turn {
+  margin-bottom: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+/* The question, set apart by a rule down its side rather than a bubble of its own */
+.chat-asked {
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+  color: var(--text-3);
+  white-space: pre-wrap;
+}
+
+.chat-said p {
+  margin: 0 0 8px;
+}
+
+.chat-said ul {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.chat-said li {
+  margin-bottom: 4px;
+}
+
+.chat-said strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.chat-said code {
+  padding: 1px 4px;
+  background: var(--surface-3);
+  border-radius: 3px;
+  font-size: 0.95em;
+}
+
+/* The wait for an answer, which takes a few seconds */
+.chat-pending {
+  color: var(--text-4);
+}
+
+.chat-failed {
+  color: var(--error, #b3261e);
+  font-size: 13px;
+}
+
+.sentence-chat-row {
+  display: flex;
+  gap: 8px;
+}
+
+.sentence-chat-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.sentence-chat-row input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.sentence-chat-row .primary-btn {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  font-size: 14px;
+}

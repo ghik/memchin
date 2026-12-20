@@ -349,6 +349,42 @@ export interface SentenceGradeRequest {
   answer: string;
 }
 
+/** One turn of a conversation about an exercise, as the client keeps it */
+export interface SentenceChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** The exercise a conversation is about, as the server reads it off the question */
+export interface SentenceChatContext {
+  english: string;
+  reference: string;
+  /** The word the sentence was written to practise, where it had one */
+  word?: string;
+  /** What the learner wrote, empty when they skipped */
+  answer: string;
+  verdict?: string;
+  explanation?: string;
+}
+
+/**
+ * A question about an exercise just answered. The sentence itself is named rather than sent —
+ * the server has it — while the conversation so far travels with every ask, since the server
+ * keeps no chat of its own and a round drops the whole thing at Next.
+ */
+export interface SentenceChatRequest {
+  id: string;
+  /** What the learner wrote, empty when they skipped */
+  answer: string;
+  verdict?: string;
+  explanation?: string;
+  messages: SentenceChatTurn[];
+}
+
+export interface SentenceChatResponse {
+  reply: string;
+}
+
 export interface SentenceGradeResponse {
   verdict: SentenceVerdict;
   /** Why, in English. Empty only when the answer was the reference itself. */

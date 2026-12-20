@@ -161,6 +161,16 @@ export const synonymSuggestions = document.getElementById('synonym-suggestions')
 
 export const addSynonymInput = document.getElementById('add-synonym') as HTMLInputElement;
 
+export const sentenceChatBtn = document.getElementById('sentence-chat-btn') as HTMLButtonElement;
+
+export const sentenceChat = document.getElementById('sentence-chat')!;
+
+export const sentenceChatLog = document.getElementById('sentence-chat-log')!;
+
+export const sentenceChatInput = document.getElementById('sentence-chat-input') as HTMLInputElement;
+
+export const sentenceChatSend = document.getElementById('sentence-chat-send') as HTMLButtonElement;
+
 export const similarGroup = document.getElementById('similar-group')!;
 
 export const similarList = document.getElementById('similar-list')!;

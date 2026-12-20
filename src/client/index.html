@@ -128,6 +128,16 @@
           <div class="practice-actions hidden" id="sentence-actions">
             <button id="sentence-next-btn" class="primary-btn">Next</button>
             <button id="sentence-retry-btn" class="secondary-btn hidden">Grade again</button>
+            <button id="sentence-chat-btn" class="edit-word-btn">Chat about this</button>
+          </div>
+
+          <!-- Opened by the button above, and dropped the moment the round moves on -->
+          <div id="sentence-chat" class="sentence-chat hidden">
+            <div id="sentence-chat-log" class="sentence-chat-log"></div>
+            <div class="sentence-chat-row">
+              <input type="text" id="sentence-chat-input" placeholder="Ask about this sentence…" autocomplete="off">
+              <button id="sentence-chat-send" class="primary-btn">Ask</button>
+            </div>
           </div>
 
           <div class="quit-actions">

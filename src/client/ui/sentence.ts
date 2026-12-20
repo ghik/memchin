@@ -26,6 +26,7 @@ import {
 } from './dom.js';
 import { formatTranslationsWithInferred } from './format.js';
 import { currentView, updateNavProgress } from './nav.js';
+import { armSentenceChat, resetSentenceChat } from './sentence-chat.js';
 import { escapeHtml, withButtonBusy } from './util.js';
 import { usesWord } from '../../shared/sentence-match.js';
 import type { SentenceGradeResponse, SentenceQuestion } from '../services.js';
@@ -295,6 +296,7 @@ export function endSentenceRound(): void {
   // Next is still on screen from the last answer, and the document-level Enter handler goes by
   // whether it is showing — left visible, one Enter on the summary would end the round again
   sentenceActions.classList.add('hidden');
+  resetSentenceChat();
   showSentencePart('summary');
   updateNavProgress();
 }
@@ -318,6 +320,7 @@ export function showSentenceQuestion(): void {
   sentenceSubmitBtn.classList.remove('hidden');
   sentenceSkipBtn.classList.remove('hidden');
   sentenceActions.classList.add('hidden');
+  resetSentenceChat();
   showSentenceProgress();
   sentenceInput.focus();
 }
@@ -444,6 +447,15 @@ export function revealSentence(outcome: SentenceOutcome, answer: string): void {
   // A grader that fell over is the one outcome worth another go: the answer is still there and
   // nothing about it has been decided
   sentenceRetryBtn.classList.toggle('hidden', outcome.kind !== 'ungraded');
+  // Anything that has been answered can be asked about, a failed grading included — "why could
+  // you not grade that" is a fair question, and the sentence is there to talk about either way
+  armSentenceChat({
+    id: question.id,
+    answer,
+    ...(outcome.kind === 'graded'
+      ? { verdict: outcome.grading.verdict, explanation: outcome.grading.explanation }
+      : {}),
+  });
   showSentenceProgress();
 
   // Deliberately not focusing Next: a focused button takes Enter as a click of its own, which
@@ -545,6 +557,7 @@ export function handleSentenceRetry(): void {
   sentenceSkipBtn.classList.remove('hidden');
   sentenceActions.classList.add('hidden');
   sentenceRetryBtn.classList.add('hidden');
+  resetSentenceChat();
   void handleSentenceSubmit();
 }
 

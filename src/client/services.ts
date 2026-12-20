@@ -18,6 +18,9 @@ import type {
   SearchResult,
   SimilarEntry,
   SentenceAttemptRequest,
+  SentenceChatRequest,
+  SentenceChatResponse,
+  SentenceChatTurn,
   SentenceGradeResponse,
   SentenceQuestionsResponse,
   SpeechAssessResponse,
@@ -43,6 +46,7 @@ export type {
   SentenceAttemptOutcome,
   SentenceGradeResponse,
   SentenceQuestion,
+  SentenceChatTurn,
   SentenceVerdict,
   SimilarEntry,
   SynonymEntry,
@@ -433,6 +437,11 @@ export function getSimilarCount(): Promise<{ count: number }> {
 /** Records that two characters get mixed up, from wherever the confusion showed itself */
 export function addSimilarCharacter(hanzi: string, other: string): Promise<{ added: boolean }> {
   return apiPost(`/words/${encodeURIComponent(hanzi)}/similar`, { hanzi: other });
+}
+
+/** Asks the teacher a question about an exercise, carrying the conversation it belongs to */
+export function chatAboutSentence(request: SentenceChatRequest): Promise<SentenceChatResponse> {
+  return apiPost('/sentences/chat', request);
 }
 
 /** A round of sentences written to order, which takes a while: one AI call for the lot */
