@@ -59,6 +59,18 @@ import {
 } from '../services.js';
 
 // State
+/**
+ * The rows of buttons that start a round, by the selection they ask the server for. A row's
+ * button and its count box and presets all carry that selection, and everything that reaches for
+ * one of them — labelling a count, starting a round from a preset — goes through here, so that
+ * adding a row cannot leave half the card thinking the row is one of the other two.
+ */
+const SELECTION_ROWS: Record<string, { btnClass: string; label: string }> = {
+  review: { btnClass: '.mode-review-btn', label: 'Review' },
+  random: { btnClass: '.mode-random-btn', label: 'Random' },
+  similar: { btnClass: '.mode-similar-btn', label: 'Mix-ups' },
+};
+
 export let latestStats: Stats[] = [];
 
 /**
@@ -427,9 +439,13 @@ export async function renderStats(stats: Stats[]) {
     const card = statsDiv.querySelector(`.mode-card[data-mode="${mode}"][data-charmode="${cm}"]`)!;
     const input = card.querySelector(`.count-input[data-sel="${sel}"]`) as HTMLInputElement;
     input.value = String(count);
-    const btnClass = sel === 'review' ? '.mode-review-btn' : '.mode-random-btn';
-    const mainBtn = card.querySelector(`${btnClass}.action-btn-label`) as HTMLButtonElement;
-    mainBtn.textContent = `${sel === 'review' ? 'Review' : 'Random'} ${count}`;
+    const row = SELECTION_ROWS[sel];
+    const mainBtn = card.querySelector(
+      `${row?.btnClass ?? ''}.action-btn-label`
+    ) as HTMLButtonElement | null;
+    if (row && mainBtn) {
+      mainBtn.textContent = `${row.label} ${count}`;
+    }
   }
 
   statsDiv.querySelectorAll('.count-preset').forEach((btn) => {
@@ -439,7 +455,9 @@ export async function renderStats(stats: Stats[]) {
       const sel = (btn as HTMLElement).dataset.sel!;
       const count = parseInt((btn as HTMLElement).dataset.count!);
       selectMode(mode, cm);
-      handleStart(undefined, sel === 'review' ? 'review' : 'random', count);
+      // The row the preset belongs to decides what kind of round it starts: anything that was
+      // not Review used to start a random one, which quietly turned Mix-ups into Random
+      handleStart(undefined, sel, count);
     });
   });
 
